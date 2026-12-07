@@ -1,0 +1,99 @@
+// Wheel picker: scroll-snap number wheel + unit wheel beside it, plus a typed field.
+// Replaces clarity.js's slider input but keeps its API: hidden canonical input #id
+// (kg / cm / years / %), typed field #id_d (or #id_ft + #id_in), unit buttons in .mi-t.
+(() => {
+  const LB = 2.20462, IN = 2.54, ROW = 44;
+  const KIND = {
+    w: { min: 30, max: 250, units: ['kg', 'lbs'], def: 70 },
+    h: { min: 120, max: 230, units: ['cm', 'ft'], def: 170 },
+    a: { min: 12, max: 90, units: ['years'], def: 25 },
+    p: { min: 3, max: 60, units: ['%'], def: 15 },
+  };
+  const unitOf = k => { S.units ??= { w: 'kg', h: 'cm' }; return k === 'w' ? (S.units.w === 'lbs' ? 'lbs' : 'kg') : k === 'h' ? (S.units.h === 'ft' ? 'ft' : 'cm') : KIND[k].units[0]; };
+  const r1 = x => Math.round(x * 10) / 10;
+  const toD = (k, v) => k === 'w' ? (unitOf('w') === 'lbs' ? r1(v * LB) : r1(v)) : k === 'h' ? (unitOf('h') === 'ft' ? Math.round(v / IN) : Math.round(v)) : r1(v);
+  const fromD = (k, d) => k === 'w' ? (unitOf('w') === 'lbs' ? r1(d / LB) : r1(d)) : k === 'h' ? (unitOf('h') === 'ft' ? Math.round(d * IN) : Math.round(d)) : r1(d);
+  // display values shown on the wheel for the current unit
+  const stepOf = k => k === 'w' ? (unitOf('w') === 'lbs' ? 1 : 0.5) : k === 'p' ? 0.5 : 1;
+  const list = k => { const K = KIND[k], s = stepOf(k), lo = Math.ceil(toD(k, K.min) / s) * s, hi = Math.floor(toD(k, K.max) / s) * s, out = [];
+    for (let x = lo; x <= hi + 1e-9; x += s) out.push(r1(x)); return out; };
+  const label = (k, d) => k === 'h' && unitOf('h') === 'ft' ? `${Math.floor(d / 12)}′${d % 12}″` : String(d);
+  const nearest = (arr, d) => { let bi = 0; for (let i = 1; i < arr.length; i++) if (Math.abs(arr[i] - d) < Math.abs(arr[bi] - d)) bi = i; return bi; };
+
+  window.mInput = (id, k, val, opt = {}) => {
+    const K = KIND[k], v = Math.min(K.max, Math.max(K.min, +val || K.def)), u = unitOf(k), d = toD(k, v), name = { w: 'Weight', h: 'Height', a: 'Age', p: 'Body fat' }[k];
+    const typed = u === 'ft'
+      ? `<input class="mi-n" id="${id}_ft" type="number" inputmode="numeric" aria-label="Feet" value="${Math.floor(d / 12)}" oninput="mTyped('${id}')"><span class="mi-u">ft</span><input class="mi-n" id="${id}_in" type="number" inputmode="numeric" aria-label="Inches" value="${d % 12}" oninput="mTyped('${id}')"><span class="mi-u">in</span>`
+      : `<input class="mi-n" id="${id}_d" type="number" inputmode="decimal" aria-label="${name} in ${u}" value="${d}" oninput="mTyped('${id}')" onfocus="this.select()"><span class="mi-u">${u}</span>`;
+    const units = K.units.length > 1
+      ? `<div class="whl-col whl-u mi-t" role="group" aria-label="Unit">${K.units.map(x => `<button type="button" class="${x === u ? 'on' : ''}" onclick="mUnit('${id}','${x}')">${x}</button>`).join('')}</div>` : '';
+    return `<div class="mi whl${opt.big ? ' big' : ''}" data-k="${k}" data-id="${id}">
+ <input type="hidden" id="${id}" value="${v}" oninput="mSync('${id}')">
+ <div class="mi-row">${typed}</div>
+ <div class="whl-box"><div class="whl-band"></div>
+  <div class="whl-col whl-n" id="${id}_w" aria-label="${name} wheel">${list(k).map(x => `<div>${label(k, x)}</div>`).join('')}</div>${units}</div></div>`;
+  };
+
+  const box = id => document.querySelector(`.mi[data-id="${id}"]`);
+  const wheelTo = (id, d, smooth) => { const b = box(id), w = $('#' + id + '_w'); if (!b || !w) return;
+    const i = nearest(list(b.dataset.k), d); w._lock = true; w.scrollTo({ top: i * ROW, behavior: smooth ? 'smooth' : 'auto' });
+    [...w.children].forEach((c, j) => c.classList.toggle('on', j === i)); clearTimeout(w._lt); w._lt = setTimeout(() => (w._lock = false), smooth ? 400 : 60); };
+  const set = (id, canon, skip) => {
+    const b = box(id); if (!b) return; const k = b.dataset.k, d = toD(k, canon);
+    $('#' + id).value = canon;
+    if (skip !== 'n') { if (unitOf(k) === 'ft') { $('#' + id + '_ft').value = Math.floor(d / 12); $('#' + id + '_in').value = d % 12; } else $('#' + id + '_d').value = d; }
+    if (skip !== 'w') wheelTo(id, d, skip === 'n');
+    if (id === 'obn' && typeof updBmi === 'function') { syncing = true; try { updBmi(); } finally { syncing = false; } }
+  };
+  let syncing = false;
+  const onWheel = w => { if (w._lock) return; const id = w.id.slice(0, -2), b = box(id); if (!b) return;
+    const arr = list(b.dataset.k), i = Math.max(0, Math.min(arr.length - 1, Math.round(w.scrollTop / ROW)));
+    [...w.children].forEach((c, j) => c.classList.toggle('on', j === i));
+    if (w._last !== i) { w._last = i; vib?.(4); }
+    // a programmatic scroll lands on the current value's row: keep the exact (typed) value
+    if (i === nearest(arr, toD(b.dataset.k, +$('#' + id).value))) return;
+    set(id, fromD(b.dataset.k, arr[i]), 'w'); };
+  window.mTyped = id => { const k = box(id).dataset.k, K = KIND[k];
+    const d = unitOf(k) === 'ft' ? (+$('#' + id + '_ft').value || 0) * 12 + (+$('#' + id + '_in').value || 0) : +$('#' + id + '_d').value;
+    const c = fromD(k, d); if (d > 0 && c >= K.min && c <= K.max) set(id, c, 'n'); else if (!(d > 0)) $('#' + id).value = ''; };
+  window.mSync = id => { const v = +$('#' + id).value, b = box(id); if (!b || !(v > 0)) return; const K = KIND[b.dataset.k]; if (v >= K.min && v <= K.max) set(id, v); };
+  window.mUnit = (id, u) => { const b = box(id), k = b.dataset.k, v = +$('#' + id).value; if (unitOf(k) === u) return;
+    (S.units ??= { w: 'kg', h: 'cm' })[k] = u; save();
+    const tmp = document.createElement('div'); tmp.innerHTML = mInput(id, k, v || KIND[k].def, { big: b.classList.contains('big') }); b.replaceWith(tmp.firstElementChild);
+    initAll(); if (id === 'obn') updBmi?.(); };
+  // kept for older callers/tests
+  window.mSlid = id => mSync(id);
+
+  // Wire up every wheel that appears (render() replaces innerHTML, so watch the DOM).
+  function initAll() {
+    document.querySelectorAll('.whl').forEach(b => { const id = b.dataset.id, w = $('#' + id + '_w'); if (!w || w._init) return; w._init = true;
+      let t; w.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => onWheel(w), 70); }, { passive: true });
+      w.addEventListener('click', e => { const c = e.target.closest('.whl-n > div'); if (!c) return; const i = [...w.children].indexOf(c); w.scrollTo({ top: i * ROW, behavior: 'smooth' }); });
+      const u = b.querySelector('.whl-u'); if (u) { const i = [...u.children].findIndex(x => x.classList.contains('on')); u.scrollTop = Math.max(0, i) * ROW; }
+      wheelTo(id, toD(b.dataset.k, +$('#' + id).value || KIND[b.dataset.k].def)); });
+  }
+  new MutationObserver(() => initAll()).observe(document.body, { childList: true, subtree: true });
+
+  // "Use it" and other code that writes #obn directly, then calls updBmi(): keep the wheel in step.
+  const _ub = updBmi; updBmi = function () { _ub.apply(this, arguments); if (!syncing && box('obn')) mSync('obn'); };
+
+  const st = document.createElement('style');
+  st.textContent = `.whl-box{position:relative;display:flex;justify-content:center;gap:10px;height:${ROW * 5}px;margin:18px auto 6px;max-width:300px;
+ -webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.whl-band{position:absolute;left:0;right:0;top:${ROW * 2}px;height:${ROW}px;border-radius:12px;background:var(--line,#eceef3);opacity:.7;pointer-events:none}
+.whl-col{position:relative;overflow-y:auto;scroll-snap-type:y mandatory;padding:${ROW * 2}px 0;scrollbar-width:none;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.whl-col::-webkit-scrollbar{display:none}
+.whl-n{flex:1;max-width:150px}.whl-u{width:84px;max-width:none;margin:0}
+.whl-col>div,.whl-col>button{height:${ROW}px;line-height:${ROW}px;scroll-snap-align:center;text-align:center;font-size:22px;font-weight:700;color:var(--ink-2,#888);font-variant-numeric:tabular-nums;cursor:pointer;transition:color .15s,transform .15s}
+.whl-col>button{display:block;width:100%;border:none;background:none;padding:0;font-size:20px}
+.whl-col>.on{color:var(--ink,#111);transform:scale(1.12)}`;
+  document.head.appendChild(st);
+
+  // Onboarding: age, height, weight, dream weight and dream body fat all use the wheel.
+  const MK = { age: 'a', height: 'h', weight: 'w', dreamWeight: 'w', dreamBF: 'p' };
+  const _onb = V.onboard; V.onboard = () => {
+    let h = _onb(); const s = OBSTEPS[OB.step]; if (!s || !MK[s.k]) return h;
+    const v = OB.d[s.k] ?? s.n[0];
+    return h.replace(/<div class="bignum">[\s\S]*?<\/div><div class="unit">[^<]*<\/div>/, `<div style="margin-top:20px">${mInput('obn', MK[s.k], v, { big: 1 })}</div>`);
+  };
+})();
