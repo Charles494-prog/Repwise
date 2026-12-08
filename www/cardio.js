@@ -349,7 +349,10 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .st-seg{display:flex;background:var(--fill);border-radius:999px;padding:3px;margin-bottom:8px}.st-seg button{flex:1;border:none;background:none;border-radius:999px;padding:7px 0;font-weight:600;font-size:13px;color:var(--ink-2);cursor:pointer}.st-seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px var(--shadow-c)}
 .st-seg.sm button{padding:5px 0;font-size:12px}
 .st-sum{display:flex;justify-content:space-between;margin:6px 0 4px}.st-sum b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}.st-sum small{font-size:12px;color:var(--ink-2)}
-.rl{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--fill);z-index:5}
+/* Live screen covers everything. #app gets anim-push/anim-up (transform keyframes): a transformed ancestor turns position:fixed into
+   'relative to #app', so the screen was offset/clipped by #app padding and the nav showed through. Drop the transform and padding here. */
+#app:has(>.rl){animation:none!important;transform:none!important;padding:0;min-height:0}
+.rl{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--fill);z-index:15;overscroll-behavior:none;touch-action:manipulation}
 .rl-map{position:relative;flex:1;min-height:0}.rl-map .cmap{border-radius:0;height:100%!important}
 .rl-top{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;z-index:600;pointer-events:none}
 .rl-chip{background:var(--surface);border-radius:999px;padding:7px 12px;font-weight:700;font-size:14px;box-shadow:0 2px 8px var(--shadow-c)}

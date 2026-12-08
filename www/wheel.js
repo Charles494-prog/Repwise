@@ -17,30 +17,31 @@
   const stepOf = k => k === 'w' ? (unitOf('w') === 'lbs' ? 1 : 0.5) : k === 'p' ? 0.5 : 1;
   const list = k => { const K = KIND[k], s = stepOf(k), lo = Math.ceil(toD(k, K.min) / s) * s, hi = Math.floor(toD(k, K.max) / s) * s, out = [];
     for (let x = lo; x <= hi + 1e-9; x += s) out.push(r1(x)); return out; };
-  const label = (k, d) => k === 'h' && unitOf('h') === 'ft' ? `${Math.floor(d / 12)}′${d % 12}″` : String(d);
+  const label = (k, d) => k === 'h' && unitOf('h') === 'ft' ? `${Math.floor(d / 12)}'${d % 12}"` : String(d);
   const nearest = (arr, d) => { let bi = 0; for (let i = 1; i < arr.length; i++) if (Math.abs(arr[i] - d) < Math.abs(arr[bi] - d)) bi = i; return bi; };
 
   window.mInput = (id, k, val, opt = {}) => {
     const K = KIND[k], v = Math.min(K.max, Math.max(K.min, +val || K.def)), u = unitOf(k), d = toD(k, v), name = { w: 'Weight', h: 'Height', a: 'Age', p: 'Body fat' }[k];
     const typed = u === 'ft'
-      ? `<input class="mi-n" id="${id}_ft" type="number" inputmode="numeric" aria-label="Feet" value="${Math.floor(d / 12)}" oninput="mTyped('${id}')"><span class="mi-u">ft</span><input class="mi-n" id="${id}_in" type="number" inputmode="numeric" aria-label="Inches" value="${d % 12}" oninput="mTyped('${id}')"><span class="mi-u">in</span>`
-      : `<input class="mi-n" id="${id}_d" type="number" inputmode="decimal" aria-label="${name} in ${u}" value="${d}" oninput="mTyped('${id}')" onfocus="this.select()"><span class="mi-u">${u}</span>`;
+      ? `<input class="mi-n" id="${id}_ft" type="number" inputmode="numeric" aria-label="Feet" value="${Math.floor(d / 12)}" oninput="mTyped('${id}')" onchange="mFix('${id}')"><span class="mi-u">ft</span><input class="mi-n" id="${id}_in" type="number" inputmode="numeric" aria-label="Inches" value="${d % 12}" oninput="mTyped('${id}')" onchange="mFix('${id}')"><span class="mi-u">in</span>`
+      : `<input class="mi-n" id="${id}_d" type="number" inputmode="decimal" aria-label="${name} in ${u}" value="${d}" oninput="mTyped('${id}')" onchange="mFix('${id}')" onfocus="this.select()"><span class="mi-u">${u}</span>`;
     const units = K.units.length > 1
       ? `<div class="whl-col whl-u mi-t" role="group" aria-label="Unit">${K.units.map(x => `<button type="button" class="${x === u ? 'on' : ''}" onclick="mUnit('${id}','${x}')">${x}</button>`).join('')}</div>` : '';
-    return `<div class="mi whl${opt.big ? ' big' : ''}" data-k="${k}" data-id="${id}">
+    return `<div class="mi whl${opt.big ? ' big' : ''}" data-k="${k}" data-id="${id}" data-last="${v}">
  <input type="hidden" id="${id}" value="${v}" oninput="mSync('${id}')">
  <div class="mi-row">${typed}</div>
  <div class="whl-box"><div class="whl-band"></div>
-  <div class="whl-col whl-n" id="${id}_w" aria-label="${name} wheel">${list(k).map(x => `<div>${label(k, x)}</div>`).join('')}</div>${units}</div></div>`;
+  <div class="whl-col whl-n" id="${id}_w" role="slider" tabindex="0" aria-label="${name}" aria-valuemin="${list(k)[0]}" aria-valuemax="${list(k).at(-1)}" aria-valuenow="${d}" aria-valuetext="${label(k, d)}${u === 'ft' ? '' : ' ' + u}">${list(k).map(x => `<div>${label(k, x)}</div>`).join('')}</div>${units}</div></div>`;
   };
 
+  const aria = (w, k, d) => { w.setAttribute('aria-valuenow', d); w.setAttribute('aria-valuetext', label(k, d) + (unitOf(k) === 'ft' ? '' : ' ' + unitOf(k))); };
   const box = id => document.querySelector(`.mi[data-id="${id}"]`);
   const wheelTo = (id, d, smooth) => { const b = box(id), w = $('#' + id + '_w'); if (!b || !w) return;
     const i = nearest(list(b.dataset.k), d); w._lock = true; w.scrollTo({ top: i * ROW, behavior: smooth ? 'smooth' : 'auto' });
-    [...w.children].forEach((c, j) => c.classList.toggle('on', j === i)); clearTimeout(w._lt); w._lt = setTimeout(() => (w._lock = false), smooth ? 400 : 60); };
+    [...w.children].forEach((c, j) => c.classList.toggle('on', j === i)); aria(w, b.dataset.k, list(b.dataset.k)[i]); clearTimeout(w._lt); w._lt = setTimeout(() => (w._lock = false), smooth ? 400 : 60); };
   const set = (id, canon, skip) => {
     const b = box(id); if (!b) return; const k = b.dataset.k, d = toD(k, canon);
-    $('#' + id).value = canon;
+    $('#' + id).value = canon; b.dataset.last = canon;
     if (skip !== 'n') { if (unitOf(k) === 'ft') { $('#' + id + '_ft').value = Math.floor(d / 12); $('#' + id + '_in').value = d % 12; } else $('#' + id + '_d').value = d; }
     if (skip !== 'w') wheelTo(id, d, skip === 'n');
     if (id === 'obn' && typeof updBmi === 'function') { syncing = true; try { updBmi(); } finally { syncing = false; } }
@@ -61,6 +62,10 @@
     (S.units ??= { w: 'kg', h: 'cm' })[k] = u; save();
     const tmp = document.createElement('div'); tmp.innerHTML = mInput(id, k, v || KIND[k].def, { big: b.classList.contains('big') }); b.replaceWith(tmp.firstElementChild);
     initAll(); if (id === 'obn') updBmi?.(); };
+  // typed value out of range or empty: on commit, clamp back to the range and resync everything
+  window.mFix = id => { const b = box(id); if (!b) return; const k = b.dataset.k, K = KIND[k];
+    const d = unitOf(k) === 'ft' ? (+$('#' + id + '_ft').value || 0) * 12 + (+$('#' + id + '_in').value || 0) : +$('#' + id + '_d').value;
+    const c = d > 0 ? Math.min(K.max, Math.max(K.min, fromD(k, d))) : (+b.dataset.last || +$('#' + id).value || K.def); set(id, c); };
   // kept for older callers/tests
   window.mSlid = id => mSync(id);
 
@@ -69,6 +74,9 @@
     document.querySelectorAll('.whl').forEach(b => { const id = b.dataset.id, w = $('#' + id + '_w'); if (!w || w._init) return; w._init = true;
       let t; w.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => onWheel(w), 70); }, { passive: true });
       w.addEventListener('click', e => { const c = e.target.closest('.whl-n > div'); if (!c) return; const i = [...w.children].indexOf(c); w.scrollTo({ top: i * ROW, behavior: 'smooth' }); });
+      w.addEventListener('keydown', e => { const arr = list(b.dataset.k), cur = nearest(arr, toD(b.dataset.k, +$('#' + id).value)), n = arr.length - 1;
+        const i = { ArrowUp: cur - 1, ArrowDown: cur + 1, ArrowLeft: cur - 1, ArrowRight: cur + 1, PageUp: cur - 10, PageDown: cur + 10, Home: 0, End: n }[e.key];
+        if (i == null) return; e.preventDefault(); set(id, fromD(b.dataset.k, arr[Math.max(0, Math.min(n, i))])); });
       const u = b.querySelector('.whl-u'); if (u) { const i = [...u.children].findIndex(x => x.classList.contains('on')); u.scrollTop = Math.max(0, i) * ROW; }
       wheelTo(id, toD(b.dataset.k, +$('#' + id).value || KIND[b.dataset.k].def)); });
   }
@@ -86,6 +94,7 @@
 .whl-n{flex:1;max-width:150px}.whl-u{width:84px;max-width:none;margin:0}
 .whl-col>div,.whl-col>button{height:${ROW}px;line-height:${ROW}px;scroll-snap-align:center;text-align:center;font-size:22px;font-weight:700;color:var(--ink-2,#888);font-variant-numeric:tabular-nums;cursor:pointer;transition:color .15s,transform .15s}
 .whl-col>button{display:block;width:100%;border:none;background:none;padding:0;font-size:20px}
+.whl-n:focus-visible{outline:2px solid var(--accent,#0a84ff);outline-offset:2px;border-radius:12px}
 .whl-col>.on{color:var(--ink,#111);transform:scale(1.12)}`;
   document.head.appendChild(st);
 
