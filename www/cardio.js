@@ -95,7 +95,7 @@ function stepXP(){const d=today(),n=netSteps(d),g=S.stepXp[d]??={k:0,ov:0,pr:0},
  if(!g.ov&&yn>=2000&&n>yn){g.ov=1;giveCardio(25,.4);toast('📈 More steps than yesterday — +25 cardio XP')}
  if(!g.pr&&best>=3000&&n>best){g.pr=1;giveCardio(50,.4);toast('🏅 Best step day ever — +50 cardio XP')}
  for(const x of Object.keys(S.stepXp))if(x<iso(Date.now()-30*864e5))delete S.stepXp[x];save()}
-function runXP(r){const base=Math.round(r.d.run/1000*60+r.d.walk/1000*30+r.time/60),prev=S.runs.filter(x=>x!==r&&x.ts<r.ts),last=prev.at(-1),pc=x=>x.dist>=500?x.time/x.dist:Infinity;
+function runXP(r){const base=Math.round(r.d.run/1000*60+r.d.walk/1000*30+r.time/60),prev=S.runs.filter(x=>x!==r&&x.ts<r.ts&&x.src===r.src),last=prev.at(-1),pc=x=>x.dist>=500?x.time/x.dist:Infinity;
  const pr=prev.length&&(r.dist>Math.max(...prev.map(x=>x.dist))||(r.dist>=1000&&pc(r)<Math.min(...prev.filter(x=>x.dist>=1000).map(pc)))),ov=!pr&&last&&(r.dist>last.dist||pc(r)<pc(last));
  return{xp:Math.round(base*(pr?2:ov?1.5:1)),pr,ov}}
 function cardioRank(){const r=rankOf(S.cardioXp);return`<div class="cd-rank" onclick="push('cardiorank')"><div class="cd-rk-top">${typeof rankBadge==='function'?rankBadge(r.idx,40):''}<div style="flex:1"><small>Cardio rank</small><b style="color:color-mix(in srgb,${r.color} 50%,var(--ink))">${r.name}</b></div><span class="chev">›</span></div>
@@ -115,8 +115,8 @@ let IVS={f:'1:1',run:60,walk:60,rounds:15,warm:true};
 // Goal: free (as before), a distance, or a time turned into a distance at the user's usual pace; then loop or one way.
 let GOAL={g:'free',dist:5000,time:1800,kind:'loop'};
 const runFrac=()=>IVS.f==='free'?1:IVS.run/(IVS.run+IVS.walk);
-const goalMeters=()=>GOAL.g==='distance'?GOAL.dist:RWRoutes.timeToMeters(GOAL.time,RWRoutes.paces(S.runs),runFrac());
-function goalBox(){const g=GOAL.g,P=RWRoutes.paces(S.runs);
+const goalMeters=()=>GOAL.g==='distance'?GOAL.dist:RWRoutes.timeToMeters(GOAL.time,RWRoutes.paces(S.runs.filter(r=>!r.src)),runFrac());
+function goalBox(){const g=GOAL.g,P=RWRoutes.paces(S.runs.filter(r=>!r.src));
  const seg=`<div class="cd-seg">${[['free','Free'],['distance','Distance'],['time','Time']].map(([k,l])=>`<button class="${g===k?'on':''}" onclick="goalSet('g','${k}')">${l}</button>`).join('')}</div>`;
  if(g==='free')return seg;
  const isD=g==='distance',v=isD?GOAL.dist:GOAL.time,k=isD?'dist':'time',step=isD?500:300;
@@ -153,7 +153,7 @@ const netNote=()=>`<div class="cd-net${navigator.onLine===false?' off':''}"><spa
 // Route suggestions are opt-in: each user adds their own free OpenRouteService key (2,000 requests/day each), kept on the phone.
 S.orsKey??='';RWRoutes.config.key=S.orsKey;
 let ROUTES={list:[],sel:0,busy:false,msg:'',meters:0,kind:'loop',batch:0,setup:false};
-const routeTime=r=>RWRoutes.metersToSecs(r.meters,RWRoutes.paces(S.runs),runFrac());
+const routeTime=r=>RWRoutes.metersToSecs(r.meters,RWRoutes.paces(S.runs.filter(r=>!r.src)),runFrac());
 const ROUTE_ERR={nokey:'',rate:'Too many route requests right now — try again in a minute.',offline:'You’re offline. Auto routes need an internet connection — connect and tap Reroll, or start without a route.',key:'That key didn’t work — check it and paste it again.',none:'No routes found around here.',noloc:'Still finding your location — try again in a moment.'};
 function openRoutes(){ROUTES={list:[],sel:0,busy:false,msg:'',meters:goalMeters(),kind:GOAL.kind,batch:0,setup:!S.orsKey};closeSheet();push('routepick');
  if(ROUTES.setup){if(!LOC.pos)askLocation(true);return}
@@ -277,7 +277,8 @@ V.run=()=>{const t=targets(),st=S.steps[today()]||0,km=st*0.00076,kc=Math.round(
  return`<div class="top"><h1>Cardio</h1><span class="chip">👟 ${(tot/1000).toFixed(1)} km total</span></div>
  ${locCard()}
  <div class="card"><p class="t-body" style="margin-bottom:var(--s1)">A run or walk you start on purpose. GPS maps your route, and intervals like <b>1:1</b> or <b>3:1</b> switch run / walk for you.</p>
- <button class="btn" onclick="${RUN?"push('runlive')":'startActivity()'}">${RUN?'⏱ Back to your activity':'Start activity'}</button></div>
+ <button class="btn" onclick="${RUN?"push('runlive')":'startActivity()'}">${RUN?'⏱ Back to your activity':'Start activity'}</button>
+ <button class="btn sec2" id="tmadd" style="margin-top:var(--s1)" onclick="tmSheet()">Add treadmill workout</button></div>
  <div class="sec">Automatic steps<small>whole day</small></div>
  <div class="card" style="text-align:center">${ring(st/t.steps,'#e3262f',`<div class="big" id="stepnow">${st.toLocaleString()}</div><div class="muted">of ${t.steps.toLocaleString()} steps</div>`)}
  ${act>0?`<p class="t-caption" id="stepact">Includes ${act.toLocaleString()} steps from activities</p>`:''}
@@ -288,9 +289,9 @@ V.run=()=>{const t=targets(),st=S.steps[today()]||0,km=st*0.00076,kc=Math.round(
  <div class="sec">Progress</div>${cardioRank()}
  <div class="list" style="margin-top:var(--s1)"><div class="row" onclick="routeKeyScreen()"><div class="rbody"><b>Route suggestions</b><small>${S.orsKey?'On · uses your own free key':'Off · optional, needs your own free key'}</small></div><span class="chev">›</span></div></div>
  <div class="sec">Steps<small>all time ${stepsAll().toLocaleString()}</small></div><div class="card">${stepStats()}</div>
- <div class="sec">Recent activities</div>${S.runs.slice(-10).reverse().map(r=>`<div class="card cd-act" style="padding:0;overflow:hidden" onclick="push('actdetail',${r.ts})">${actHead(r)}</div>`).join('')||'<div class="empty">No runs or walks yet. Tap Start activity when you head out.</div>'}`};
+ <div class="sec">Recent activities</div>${S.runs.slice(-10).reverse().map(r=>`<div class="card cd-act" style="padding:0;overflow:hidden" onclick="push('actdetail',${r.ts})">${actHead(r)}</div>`).join('')||'<div class="empty">No runs or walks yet. Tap Start activity when you head out, or add a treadmill workout.</div>'}`};
 // List rows use the static SVG preview; a real (interactive) map only on the single-activity screen.
-function actHead(r,map){return`${map?mapEl('run:'+r.ts,260):staticMap(r.pts)}<div style="padding:14px"><b>${runLbl(r)}</b>${r.fmt?` <span class="pg-chip">${r.fmt}</span>`:''} <span class="muted">· ${new Date(r.ts).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</span>${r.xp?` <span class="muted">· +${r.xp} XP</span>`:''}<div class="runstats" style="margin:8px 0 0"><div><b>${(r.dist/1000).toFixed(2)}</b><small>KM</small></div><div><b>${pace(r.time,r.dist)}</b><small>/KM</small></div><div><b>${fmtT(r.time)}</b><small>TIME</small></div><div><b>${runKcal(r)}</b><small>KCAL</small></div></div></div>`}
+function actHead(r,map){return`${map?mapEl('run:'+r.ts,260):staticMap(r.pts)}<div style="padding:14px"><b>${runLbl(r)}</b>${r.fmt?` <span class="pg-chip">${esc(r.fmt)}</span>`:''} <span class="muted">· ${new Date(r.ts).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</span>${+r.xp?` <span class="muted">· +${+r.xp} XP</span>`:''}<div class="runstats" style="margin:8px 0 0"><div><b>${(r.dist/1000).toFixed(2)}</b><small>KM</small></div><div><b>${pace(r.time,r.dist)}</b><small>/KM</small></div><div><b>${fmtT(r.time)}</b><small>TIME</small></div><div><b>${+runKcal(r)||0}</b><small>KCAL</small></div></div></div>`}
 V.actdetail=ts=>{const r=S.runs.find(x=>x.ts===ts);if(!r)return`<div class="top">${backBtn()}<span></span></div><div class="empty">Activity not found.</div>`;
  return`<div class="top">${backBtn()}<h1 style="font-size:22px;flex:1;margin-left:var(--s1)">${new Date(r.ts).toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</h1><span></span></div>
  <div class="card" style="padding:0;overflow:hidden">${r.pts.length>1?actHead(r,true):actHead(r)}</div>

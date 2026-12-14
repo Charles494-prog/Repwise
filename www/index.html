@@ -67,7 +67,7 @@ nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width
 nav button.on{color:var(--acc)}nav button.on svg{transform:translateY(-2px) scale(1.1)}
 .feat{transform:scale(1.03);box-shadow:0 12px 30px var(--shadow-c);border-radius:var(--r);background:var(--surface);position:relative;z-index:1;margin:6px 0 12px}
 #toast{position:fixed;top:calc(16px + env(safe-area-inset-top));left:16px;right:16px;background:var(--ink);color:var(--bg);padding:14px 18px;border-radius:16px;font-weight:700;z-index:30;transform:translateY(-150%);transition:transform .35s cubic-bezier(.2,.8,.2,1);text-align:center;font-size:15px}
-#toast.show{transform:none}
+#toast.show{transform:none}#toast{pointer-events:none}
 .xpfly{position:fixed;left:50%;top:45%;font-size:34px;font-weight:900;color:var(--acc);z-index:40;pointer-events:none;animation:floatUp 1.3s ease-out forwards;text-shadow:0 4px 14px color-mix(in srgb,var(--accent) 33%,transparent)}
 .confetti{position:fixed;top:-20px;width:10px;height:14px;z-index:50;pointer-events:none;animation:fall linear forwards;border-radius:2px}
 #sheetbg{position:fixed;inset:0;background:var(--scrim);z-index:20;opacity:0;pointer-events:none;transition:opacity .3s}
@@ -638,6 +638,7 @@ window.addEventListener('popstate',()=>{});
 <script src="routes.js"></script>
 <script src="cardio.js"></script>
 <script src="bgtrack.js"></script>
+<script src="treadmill.js"></script>
 <script src="exercises.js"></script>
 <script src="schedule.js"></script>
 <script src="focus.js"></script>

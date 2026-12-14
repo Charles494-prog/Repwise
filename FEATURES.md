@@ -45,6 +45,7 @@ Built from graphify-out/GRAPH_REPORT.md and the code in www/. `[x]` only with an
 - [ ] Live activity, finish, very-short-activity prompt — www/cardio.js, www/features.js
 - [x] Map fills the live 1:1 screen — www/cardio.js, test/e2e/livemap.test.js. Graded 2026-12-15; evidence: [.verify/2026-12-15-cardio/final/](.verify/2026-12-15-cardio/final/)
 - [ ] Recording continues with the phone locked, in another app or with the app closed; spoken Run / Walk cues; lock screen shows distance and time; an interrupted activity comes back paused — www/bgtrack.js, CardioTrackPlugin.java, CardioTrackService.java, iPhone: StepSensorPlugin.swift (2026-12-15: Android graded in the browser and run on an emulator, evidence: [.verify/2026-12-15-cardio/final/](.verify/2026-12-15-cardio/final/). Stays unticked until tried on a real phone; iPhone never run)
+- [x] Add a treadmill workout by hand (time, distance, speed, incline, calories, heart rate), edit and delete it: Train › Cardio › Add treadmill workout — www/treadmill.js, test/e2e/treadmill.test.js
 - [ ] Route suggestions with your own key — www/routes.js, www/cardio.js
 - [ ] Cardio rank and activity detail — www/cardio.js
 
