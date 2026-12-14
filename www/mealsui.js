@@ -1,32 +1,20 @@
-// Nutrition screen, Apple-style pass: ring + macros on top, ONE "Log food" action, meals grouped
-// Breakfast / Lunch / Dinner / Snacks with tap-to-edit and swipe / long-press delete (styled confirm).
-// Data format unchanged: S.food[date] rows stay [name,kcal,p,c,f,fib,meta]; the meal slot lives in meta.slot.
 (() => {
   const SLOTS = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
   const hourSlot = (h = new Date().getHours()) => h >= 4 && h < 11 ? 'Breakfast' : h >= 11 && h < 16 ? 'Lunch' : h >= 17 && h < 22 ? 'Dinner' : 'Snacks';
   const slotOf = x => (x[6] && SLOTS.includes(x[6].slot)) ? x[6].slot : null;
   let pickSlot = null;
-  // New rows logged today get a slot (the one picked, else by time of day). Old rows without one show under Snacks.
   const tagNew = () => { if (viewDate !== today()) return; let ch = 0;
     for (const x of dayFood(viewDate)) if (!slotOf(x) && !(x[6] && x[6].slotSeen)) { while (x.length < 6) x.push(0); x[6] = { ...(x[6] || {}), slot: pickSlot || hourSlot() }; ch = 1; }
     if (ch) { pickSlot = null; save(); } };
-  // Rows already present at first load keep "no slot" so we don't guess for history.
   try { for (const d of Object.keys(S.food || {})) for (const x of S.food[d]) if (!slotOf(x)) { while (x.length < 6) x.push(0); x[6] = { ...(x[6] || {}), slotSeen: 1 }; } } catch (e) {}
 
   window.mlLog = slot => { pickSlot = slot || null; foodSheet(); };
 
-  // ---------- styled confirm ----------
-  window.mlConfirm = (title, body, okLabel, onOk) => {
-    window.__mlOk = () => { closeSheet(); onOk(); };
-    openSheet(`<h3 class="t-title">${title}</h3>${body ? `<p class="t-body muted" style="margin:var(--s1) 0 var(--s3)">${body}</p>` : ''}
-      <button class="btn ml-danger" onclick="__mlOk()">${okLabel}</button>
-      <button class="btn sec2" style="margin-top:10px" onclick="closeSheet()">Cancel</button>`);
-  };
+  window.mlConfirm = (title, body, okLabel, onOk) => askSheet(title, body, okLabel, onOk, { html: true });
   window.delFood = i => { const x = dayFood(viewDate)[i]; if (!x) return;
     mlConfirm(`Delete ${escT(x[0])}?`, `${x[1]} kcal will be removed from this day.`, 'Delete', () => {
       S.food[viewDate].splice(i, 1); save(); render(); toast('Deleted'); }); };
 
-  // ---------- edit a logged row ----------
   window.mlEdit = i => { const x = dayFood(viewDate)[i]; if (!x) return; const s = slotOf(x) || 'Snacks';
     const f = (id, l, v, t = 'number') => `<label class="ml-f"><span>${l}</span><input id="${id}" type="${t}" ${t === 'number' ? 'inputmode="decimal" min="0"' : ''} value="${v ?? ''}"></label>`;
     openSheet(`<h3 class="t-title">Edit</h3>
@@ -43,7 +31,6 @@
     const s = $('#mle_s .on')?.textContent; if (s) { while (x.length < 6) x.push(0); x[6] = { ...(x[6] || {}), slot: s }; }
     save(); closeSheet(); render(); toast('Saved'); };
 
-  // ---------- grouped list ----------
   const groups = () => { const f = dayFood(viewDate), g = Object.fromEntries(SLOTS.map(s => [s, []]));
     f.forEach((x, i) => g[slotOf(x) || 'Snacks'].push([x, i])); return g; };
   const list = () => { const g = groups();
@@ -54,7 +41,6 @@
         <span class="num ml-k">${x[1]}</span><button class="ml-x" aria-label="Delete ${esc(x[0])}" onclick="event.stopPropagation();delFood(${i})">Delete</button></div>`).join('')}
         <button class="ml-add" onclick="mlLog('${s}')">${ic('plus') || '+'}Add to ${s.toLowerCase()}</button></div></section>`; }).join('')}</div>`; };
 
-  // ---------- gestures: swipe left reveals Delete, long-press asks to delete ----------
   let tx = 0, ty = 0, row = null, lp = null, moved = false, longed = false;
   const closeOpen = except => document.querySelectorAll('.ml-row.open').forEach(r => r !== except && r.classList.remove('open'));
   window.mlTap = (e, i) => { if (longed) { longed = false; return; } const r = e.currentTarget; if (r.classList.contains('open')) { r.classList.remove('open'); return; } if (document.querySelector('.ml-row.open')) return closeOpen(); mlEdit(i); };
@@ -67,22 +53,18 @@
   document.addEventListener('touchend', () => { clearTimeout(lp); lp = null; row = null; }, { passive: true });
   document.addEventListener('contextmenu', e => { const r = e.target.closest?.('.ml-row'); if (!r) return; e.preventDefault(); if (longed || lp) return; longed = true; delFood(+r.dataset.i); });
 
-  // ---------- restructure the screen ----------
   const _m = V.meals; V.meals = (...a) => { tagNew(); const h = _m(...a);
     const t = document.createElement('template'); t.innerHTML = h; const R = t.content;
-    // logged block (header + list) -> grouped meals
     const hd = R.querySelector('.lg-h') || [...R.querySelectorAll('.hdr')].find(x => /^\s*Logged/.test(x.textContent));
     const meals = document.createElement('div'); meals.innerHTML = `<div class="hdr ml-h">Meals</div>${list()}`;
     if (hd) { const nx = hd.nextElementSibling; if (nx && (nx.matches('.plist') || nx.matches('.empty'))) nx.remove(); hd.replaceWith(...meals.childNodes); }
-    // the one main action, directly under ring + macros
     R.querySelectorAll('.ml-cta, .lg-add').forEach(b => b.remove());
     const cta = document.createElement('template');
     cta.innerHTML = `<button class="btn ml-cta ml-main" onclick="mlLog()">${ic('plus') || ''}Log food</button>`;
     const anchor = R.querySelector('.mac') || [...R.querySelectorAll('.bar')].map(b => b.parentElement)[0];
     if (anchor) anchor.after(cta.content); else R.prepend(cta.content);
-    // secondary destinations move into a quiet list at the bottom; duplicates of the add flow go away
     const qa = R.querySelector('.qa'); const more = [];
-    if (qa) { qa.querySelectorAll('button[onclick]').forEach(b => { const o = b.getAttribute('onclick'); if (/foodSheet|analyzePhoto/.test(o)) return; more.push([o, b.textContent.trim()]); }); qa.remove(); }
+    if (qa) { qa.querySelectorAll('button[onclick]').forEach(b => { const o = b.getAttribute('onclick'); if (/foodSheet|aiPick/.test(o)) return; more.push([o, b.textContent.trim()]); }); qa.remove(); }
     R.querySelectorAll('button.sec2').forEach(b => { const o = b.getAttribute('onclick') || ''; if (/push\(/.test(o)) { more.push([o, b.textContent.replace(/^\W+/, '').trim()]); b.remove(); } });
     const seen = new Set(), items = more.filter(([o]) => !seen.has(o) && seen.add(o));
     if (items.length) { const m = document.createElement('template');
@@ -99,10 +81,10 @@
 .ml-row{position:relative;display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:52px;border-bottom:.5px solid var(--line);cursor:pointer;transition:transform .22s ease;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .ml-row:active{background:var(--fill)}.ml-txt{flex:1;min-width:0}.ml-txt b{display:block;font-weight:600;font-size:16px;overflow-wrap:anywhere}.ml-txt small{color:var(--ink-2);font-size:13px}
 .ml-k{font-weight:600;color:var(--ink)}
-.ml-x{position:absolute;top:0;bottom:0;right:-88px;width:88px;border:none;background:#ff3b30;color:#fff;font-weight:600;font-size:15px}
-.ml-row.open{transform:translateX(-88px)}
+.ml-x{position:absolute;top:0;bottom:0;right:-88px;width:88px;display:none;border:none;background:#ff3b30;color:#fff;font-weight:600;font-size:15px}
+.ml-row.open{transform:translateX(-88px)}.ml-row.open .ml-x,.ml-row.sw .ml-x{display:block}
 .ml-add{display:flex;align-items:center;gap:8px;width:100%;border:none;background:none;padding:12px 16px;color:var(--accent);font-size:15px;font-weight:500;cursor:pointer;text-align:left}.ml-add .ic{width:18px;height:18px}
-.ml-danger{background:#ff3b30!important;color:#fff!important}.ml-del{color:#ff3b30!important}
+.ml-del{color:#ff3b30!important}
 .ml-form{display:flex;flex-direction:column;gap:10px;margin-top:var(--s2)}.ml-f{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--fill);border-radius:12px;padding:6px 14px}
 .ml-f span{font-size:15px;color:var(--ink-2);white-space:nowrap}.ml-f input{flex:1;min-width:0;text-align:right;border:none;background:none;font-size:17px;color:var(--ink);padding:8px 0}.ml-f input:focus{outline:none}
 @media (prefers-reduced-motion:reduce){.ml-row{transition:none}}`;

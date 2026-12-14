@@ -89,7 +89,7 @@ jobs:
           body: |
             Latest RepWise build #${{ github.run_number }} from `${{ github.sha }}`.
             - **RepWise.apk** — Android: open on your phone and install (allow installs from your browser when asked). Updates install over the previous version.
-            - **RepWise-unsigned.ipa** — iPhone: sign and install with your Apple ID using Sideloadly or AltStore.
+            - **RepWise-unsigned.ipa** — iPhone: sign and install with your Apple ID using Sideloadly or AltStore. Recording with the phone locked is new here and has not been tried on a real iPhone yet.
             - **RepWise-simulator.zip** — iOS Simulator build for testing on a Mac.
           files: |
             RepWise.apk

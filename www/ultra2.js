@@ -105,7 +105,7 @@
     const c = RF.ultraCheck(S.mealTs, now, S.fast.start, eatH());
     if (c.ok) { if (bed.near && S.ultra.bedTip && retry && !BED_PASS && GATE_KCAL >= 300) { bedSheet(retry); return false; }
       BED_PASS = false; const ok = _fo(retry); if (ok) recordMeal(); return ok; }
-    if (!retry) { const [t, b] = warnText(c); if (!confirm(`${t}\n\n${b}\n\nEat now?`)) return false; countOut(c); recordMeal(); save(); if (c.reason === 'after') try { schedNotifs(); } catch (e) {} return true; }
+    if (!retry) { const [t, b] = warnText(c); noticeSheet(t, b); return false; }
     showWarn(c, retry, bed); return false;
   };
   window.ultraShift = () => fastActive() ? RF.lateShift(S.mealTs, Date.now(), S.fast.start, eatH()) : null;

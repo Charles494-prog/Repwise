@@ -59,3 +59,21 @@ test('v3 → v4: fasting "restart" state is dropped and old breaks are re-checke
   assert.equal(s.schemaVersion, 4); assert.ok(!('reset' in s.fast)); assert.equal(s.fast.grace, 60); assert.equal(s.fast.lateInsight, true);
   assert.deepEqual(s.fastLog.map(x => x.out), [false, true]);
 });
+
+test('the AI key is never in an automatic backup, and is cleaned from older copies', async () => {
+  const files = {}, FS = { writeFile: async ({ path, data }) => { files[path] = data; }, readdir: async () => ({ files: [] }), deleteFile: async () => {}, readFile: async () => ({ data: '{"a":1,"apiKey":"made-up"}' }) };
+  const ls = mem({ gq_last: '{"day":"old","data":{"a":0,"apiKey":"made-up"}}', ['gq_pre_v' + R.CURRENT]: '{"a":0,"apiKey":"made-up"}' }), s = { a: 1, apiKey: 'made-up' };
+  await R.snapshot(s, ls, { Filesystem: FS });
+  assert.equal(s.apiKey, 'made-up'); assert.equal(Object.keys(files).length, 1);
+  for (const t of [...Object.values(files), ls.getItem('gq_last'), ls.getItem('gq_pre_v' + R.CURRENT)]) { assert.ok(t.includes('"a"')); assert.ok(!t.includes('made-up')); }
+  assert.deepEqual(await R.readBackup('x', { Filesystem: FS }), { a: 1 });
+});
+
+test('a damaged save is kept without the AI key, also when it is cut off inside the key', async () => {
+  for (const raw of ['{"a":1,"apiKey":"made-up-key","b":', '{"a":1,"apiKey":"made-up']) {
+    const ls = mem({ gq: raw }); R.load(ls); const k = ls.keys().find(x => x.startsWith('gq_corrupt_'));
+    assert.ok(ls.getItem(k).startsWith('{"a":1')); assert.ok(!ls.getItem(k).includes('made-up'));
+  }
+  const old = { gq_corrupt_1: '{"a":1,"apiKey":"made-up-key","b":' }, ls = { ...mem(old), length: 1, key: () => 'gq_corrupt_1' };
+  await R.snapshot({}, ls, {}); assert.equal(ls.getItem('gq_corrupt_1'), '{"a":1,"apiKey":"","b":');
+});

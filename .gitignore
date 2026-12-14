@@ -4,3 +4,5 @@ android/.gradle
 android/build
 android/.kotlin
 
+graphify-out/
+.verify/

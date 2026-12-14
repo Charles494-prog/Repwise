@@ -9,7 +9,7 @@
     iron: { name: 'Iron', effects: 0, font: { display: "'Inter', system-ui, sans-serif", weight: 800, transform: 'none', tracking: '-.01em' },
       shape: { card: '4px', button: '6px', chip: '4px' }, haptic: [12],
       look: 'Raw and utilitarian: matte gunmetal, brushed metal, hard edges, corner rivets, a rust accent.',
-      dark: P({ bg: '#15171a', surface: '#1e2125', fill: '#2a2e33', ink: '#e8eaed', ink2: '#b0b6bd', ink3: '#848c95', line: '#353a40', accent: '#b8521d', onAccent: '#ffffff', accent2: '#8a9199', ok: '#5fbf7f', warn: '#e0a040', danger: '#ef6a5b' }),
+      dark: P({ bg: '#15171a', surface: '#1e2125', fill: '#2a2e33', ink: '#e8eaed', ink2: '#b0b6bd', ink3: '#848c95', line: '#353a40', accent: '#e07a45', onAccent: '#1a0b03', accent2: '#8a9199', ok: '#5fbf7f', warn: '#e0a040', danger: '#ef6a5b' }),
       light: P({ bg: '#e7e9ec', surface: '#f4f5f6', fill: '#dcdfe3', ink: '#1a1d21', ink2: '#454c55', ink3: '#6c747d', line: '#c9ced4', accent: '#9e4416', onAccent: '#ffffff', accent2: '#5b636c', ok: '#1d7a3e', warn: '#8a5a00', danger: '#b3261e' }) },
     bronze: { name: 'Bronze', effects: 1, font: { display: "'Inter', system-ui, sans-serif", weight: 800, transform: 'none', tracking: '-.015em' },
       shape: { card: '10px', button: '12px', chip: '999px' }, haptic: [14],

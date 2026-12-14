@@ -92,8 +92,8 @@ const _sleep16=V.sleep;V.sleep=()=>{const sc=sleepScore(today())??sleepScore(iso
  <div class="hdr">One long sleep beats broken sleep</div>
  <div class="plist">
  <div class="li"><div><b>Sleep runs in ~90-minute cycles</b><small>Deep sleep (muscle repair, growth hormone) comes early; REM (memory, mood) comes late. Waking up repeatedly restarts cycles, so you get less of both — even with the same total hours.</small></div></div>
- <div class="li"><div><b>Broken sleep hurts like short sleep</b><small>Being woken during the night lowered mood and energy more than simply sleeping less, and fragmented sleep reduces insulin sensitivity. <span style="color:var(--ink-3)">Finan et al., 2015, Sleep; Stamatakis & Punjabi, 2010, Chest</span></small></div></div>
- <div class="li"><div><b>Waking on your own is a good sign</b><small>It usually means you finished a cycle and slept enough. Alarms often cut into deep sleep and cause grogginess (sleep inertia) for up to 30 minutes. <span style="color:var(--ink-3)">Tassi & Muzet, 2000, Sleep Med Rev</span></small></div></div>
+ <div class="li"><div><b>Broken sleep hurts like short sleep</b><small>Being woken during the night lowered mood and energy more than simply sleeping less, and fragmented sleep reduces insulin sensitivity. <span style="color:var(--ink-2)">Finan et al., 2015, Sleep; Stamatakis & Punjabi, 2010, Chest</span></small></div></div>
+ <div class="li"><div><b>Waking on your own is a good sign</b><small>It usually means you finished a cycle and slept enough. Alarms often cut into deep sleep and cause grogginess (sleep inertia) for up to 30 minutes. <span style="color:var(--ink-2)">Tassi & Muzet, 2000, Sleep Med Rev</span></small></div></div>
  <div class="li"><div><b>Split sleep is a backup, not a plan</b><small>A night plus a nap can cover the hours, but one consolidated night is better for recovery. Keep naps under 30 min, before 3 pm.</small></div></div></div>
  <div class="sec">Why it's part of your plan</div>`)};
 
@@ -119,7 +119,7 @@ function walkPop(){const m=walkLast;walkLast=null;if(!m||S.notif.walkPop===false
  const [,,why,src]=POSTMEAL[0];
  openSheet(`<div class="wp" role="dialog" aria-label="After-meal walk"><div class="t-caption">${m.k.toLocaleString()} kcal logged</div><h3 class="t-title" style="margin:4px 0 var(--s1)">Nice — ${esc(m.name)} logged</h3>
  <p class="t-body">A brisk 10-minute walk now blunts the blood-sugar spike from this meal.</p>
- <p class="t-caption" style="margin-top:6px">${why} <span style="color:var(--ink-3)">${src}</span></p>
+ <p class="t-caption" style="margin-top:6px">${why} <span style="color:var(--ink-2)">${src}</span></p>
  <div class="wp-acts"><button class="btn wp-start" onclick="walkStart()">${ic('walk')} Start walk</button><button class="btn sec2 wp-later" onclick="walkLater()">Remind me in 10 min</button></div>
  <div class="wp-foot"><button class="aflink wp-dismiss" onclick="closeSheet()">Dismiss</button><button class="aflink wp-off" onclick="walkPopOff()">Don't show these</button></div></div>`)}
 function walkStart(){closeSheet();startRun('walk')}
@@ -148,7 +148,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .wp .wp-foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:var(--s1);margin-top:var(--s1)}.wp .wp-off{color:var(--ink-2);text-decoration:none}
 </style>`);
 // Settings › Reminders: the after-meal walk pop-up toggle
-const _vnWalk=V.notifs;V.notifs=()=>_vnWalk()+`<div class="sec">In the app</div><div class="list"><div class="row" id="walkpop-row" onclick="S.notif.walkPop=!S.notif.walkPop;save();render()"><span style="font-size:22px">🚶</span><div class="rbody"><b>After-meal walk pop-up</b><small>After you log a meal: start a brisk 10-minute walk, or get reminded in 10 min</small></div><span class="chip" style="background:${S.notif.walkPop?'var(--good)':'var(--fill)'};color:${S.notif.walkPop?'var(--on-accent)':'inherit'}">${S.notif.walkPop?'ON':'OFF'}</span></div></div>`;
+const _vnWalk=V.notifs;V.notifs=()=>_vnWalk()+`<div class="sec">In the app</div><div class="list"><div class="row" id="walkpop-row" onclick="S.notif.walkPop=!S.notif.walkPop;save();render()"><span style="font-size:22px">🚶</span><div class="rbody"><b>After-meal walk pop-up</b><small>After you log a meal: start a brisk 10-minute walk, or get reminded in 10 min</small></div><span class="chip" style="background:${S.notif.walkPop?'color-mix(in srgb,var(--good) 18%,var(--surface))':'var(--fill)'};color:${S.notif.walkPop?'color-mix(in srgb,var(--good) 55%,var(--ink))':'inherit'}">${S.notif.walkPop?'ON':'OFF'}</span></div></div>`;
 const _af17=addFood;addFood=function(){const n=$('#fn')?.value.trim(),before=dayFood(viewDate).length;_af17();const f=dayFood(viewDate);if(f.length>before&&viewDate===today()){const x=f.at(-1);setTimeout(()=>afterMeal(x[0],x[1]),350)}};
 // Water lives on the Nutrition screen too (slim bar + quick add), right under protein
 const _meals17=V.meals;V.meals=()=>{const t=targets(),w=S.water[viewDate]||0;
@@ -172,7 +172,7 @@ V.license=()=>`<div class="top">${backBtn()}<h1>License</h1><span></span></div>
 const _set18=V.settings;V.settings=()=>_set18().replace(/(<div class="row" onclick="push\('transfer'\)">)/,`<div class="row" onclick="push('license')"><span style="font-size:22px">📜</span><div class="rbody"><b>License</b><small>Free to use · not for profit</small></div><span class="chev">›</span></div>$1`);
 
 // ---------- Redo plan: a way out ----------
-function exitOB(){const changed=JSON.stringify(OB.d)!==OB.snap;if(changed&&!confirm('Leave without saving? Your current plan stays the same.'))return;OB.active=false;OB.step=0;OB.d={};clearInterval(slT);slT=null;render('pop');toast('Plan unchanged')}
+function exitOB(){const changed=JSON.stringify(OB.d)!==OB.snap,go=()=>{OB.active=false;OB.step=0;OB.d={};clearInterval(slT);slT=null;render('pop');toast('Plan unchanged')};if(changed)return askSheet('Leave without saving?','Your current plan stays the same.','Leave',go,{cancel:'Keep editing'});go()}
 const _sob19=startOB;startOB=function(){_sob19();OB.snap=JSON.stringify(OB.d)};
 const _onb19=V.onboard;V.onboard=()=>{let h=_onb19();if(!S.profile||OB.step>=OBSTEPS.length)return h;
  return h.replace(/(<span class="muted" style="flex:none">\d+\/\d+<\/span>)/,`$1<button class="iconbtn" style="flex:none;margin-left:6px" aria-label="Exit without saving" onclick="exitOB()">${ic('x')}</button>`)};
@@ -199,8 +199,9 @@ foodSheet=function(pre={}){openSheet(`<h3 class="t-title" style="margin-bottom:v
  <p class="t-caption" style="margin-top:6px">Only name and calories are required. Macros are per serving.</p>
  <button class="btn" style="margin-top:var(--s2)" onclick="addFood()">Add</button>`);updCook()};
 function pickFood(n){const v=FOODMAC[n];if(!v)return;$('#fn').value=n;$('#fk').value=v[0];$('#fp').value=v[1];$('#fc2').value=v[2]??'';$('#ff').value=v[3]??'';$('#ffb').value=v[4]??'';updCook()}
-addFood=function(){const n=$('#fn').value.trim(),x=+$('#fx').value||1,c=COOK[+$('#fc').value],base=(+$('#fk').value||0)*x,k=Math.round(base*c[1]),num=id=>$(id).value===''?null:+$(id).value*x;
- if(!n||!k)return toast('Enter name and calories');if(!fastOK())return;
+addFood=function(v){v=v||Object.fromEntries(['#fn','#fx','#fc','#fk','#fp','#fc2','#ff','#ffb'].map(id=>[id,$(id).value]));
+ const n=v['#fn'].trim(),x=+v['#fx']||1,c=COOK[+v['#fc']],base=(+v['#fk']||0)*x,k=Math.round(base*c[1]),num=id=>v[id]===''?null:+v[id]*x;
+ if(!n||!k)return toast('Enter name and calories');if(!fastOK(()=>addFood(v)))return;
  const p=Math.round(num('#fp')||0),cb=num('#fc2'),ft0=num('#ff'),fb=num('#ffb'),oil=(k-base)/9,ft=ft0==null?(c[1]>1?oil:null):ft0+oil;
  const nm=(x!==1?`${n} ×${x}`:n)+(c[1]>1?` (${c[0].split(' ')[0].toLowerCase()})`:''),r1=v=>v==null?null:Math.round(v*10)/10;
  (S.food[viewDate]??=[]).push([nm,k,p,r1(cb),r1(ft),r1(fb)]);save();closeSheet();render();xpFly(`+${k} kcal`);if(viewDate===today())setTimeout(()=>afterMeal(nm,k),350)};
@@ -221,7 +222,7 @@ const EXTRAS=[
  ['Detox teas & cleanses','Myth','Your liver and kidneys already detox. Most "detox" teas are laxatives — weight lost is water and comes right back.','Klein & Kiat, 2015, J Hum Nutr Diet'],
 ];
 const _nut20=V.nutrition;V.nutrition=()=>_nut20().replace('<div class="sec">❤️ Heart-health plate</div>',`<div class="hdr">Green tea, vinegar & co.</div><p class="t-caption" style="margin-bottom:var(--s1)">Popular extras, checked against the research. None replace a calorie deficit — they help a little at the edges.</p>
- <div class="plist">${EXTRAS.map(([n,v,b,s])=>`<details class="li" style="display:block"><summary style="display:flex;justify-content:space-between;align-items:center;list-style:none;cursor:pointer"><b>${n}</b><span class="t-caption" style="color:${v.startsWith('Myth')?'var(--accent)':v==='Mixed'?'var(--ink-2)':'var(--ok)'};font-weight:600">${v}</span></summary><small style="display:block;margin-top:6px">${b} <span style="color:var(--ink-3)">${s}</span></small></details>`).join('')}</div>
+ <div class="plist">${EXTRAS.map(([n,v,b,s])=>`<details class="li" style="display:block"><summary style="display:flex;justify-content:space-between;align-items:center;list-style:none;cursor:pointer"><b>${n}</b><span class="t-caption" style="color:${v.startsWith('Myth')?'var(--accent)':v==='Mixed'?'var(--ink-2)':'color-mix(in srgb,var(--ok) 65%,var(--ink))'};font-weight:600">${v}</span></summary><small style="display:block;margin-top:6px">${b} <span style="color:var(--ink-2)">${s}</span></small></details>`).join('')}</div>
  <div class="sec">❤️ Heart-health plate</div>`);
 
 // ---------- More Filipino foods + clearer oats ----------
@@ -241,14 +242,14 @@ Object.assign(FOODMAC,{
 CARBS.splice(0,1,['Rolled or steel-cut oats','🥣','The healthy kinds — 4–5 g fiber per serving and slow energy. Skip sugary instant flavored packets.']);
 
 // ---------- Confirm before deleting a meal ----------
-function delFood(i){const x=dayFood(viewDate)[i];if(!x)return;if(!confirm(`Delete "${x[0]}" (${x[1]} kcal)?\n\nThis can't be undone.`))return;S.food[viewDate].splice(i,1);save();render();toast('Meal deleted')}
+function delFood(i){const x=dayFood(viewDate)[i];if(!x)return;askSheet(`Delete "${x[0]}" (${x[1]} kcal)?`,"This can't be undone.",'Delete',()=>{S.food[viewDate].splice(i,1);save();render();toast('Meal deleted')})}
 const _meals21=V.meals;V.meals=()=>_meals21().replace(/onclick="S\.food\[viewDate\]\.splice\((\d+),1\);save\(\);render\(\)"/g,'onclick="delFood($1)"');
 
 // ---------- Fasting: eating outside the window restarts the fast; 3rd break this week gets a firm nudge ----------
 const _fs21=fastState;fastState=function(now=new Date()){const R=S.fast.reset,w=fastWin();if(R){const h=(now-R)/36e5;if(h<w.h)return{open:false,left:w.h-h,restarted:true};if(h<w.h+w.eat)return{open:true,left:w.h+w.eat-h,restarted:true};delete S.fast.reset;save()}return _fs21(now)};
 fastOK=function(){if(!S.fast.on||viewDate!==today())return true;const s=fastState();if(s.open)return true;
  const w=fastWin(),hin=Math.max(0,w.h-s.left),wk=(S.fastLog||[]).filter(x=>x[0]>Date.now()-7*864e5).length+1;
- if(!confirm(`Your eating window isn't open yet (${S.fast.proto}). You're ${dur(hin)} into your fast.\n\nIf you eat now, your fast restarts from this meal.\n\nEat anyway?`))return false;
+ {noticeSheet('Outside your eating window',`Your eating window isn't open yet (${S.fast.proto}). You're ${dur(hin)} into your fast.\n\nIf you eat now, your fast restarts from this meal.`);return false}
  S.fastLog??=[];S.fastLog.push([Date.now(),+hin.toFixed(1)]);S.fast.reset=Date.now();save();
  const next=new Date(Date.now()+w.h*36e5);
  setTimeout(()=>openSheet(wk>=3?`<h3 class="t-title" style="color:var(--accent)">This is the ${wk===3?'third':wk+'th'} time this week</h3><p class="t-body" style="margin:var(--s1) 0 var(--s2)">You ate outside your eating window ${wk} times in 7 days. Please stop — or switch to an easier window you can actually keep. Consistency beats a hard plan you keep breaking.</p>
@@ -257,7 +258,7 @@ fastOK=function(){if(!S.fast.on||viewDate!==today())return true;const s=fastStat
  :`<h3 class="t-title">Fast restarted</h3><p class="t-caption" style="margin-top:4px">You were ${dur(hin)} into a ${w.h} h fast. Break ${wk} of 3 this week.</p>
   <div class="plist" style="margin-top:var(--s2)"><div class="li"><div><b>What happens now</b><small>Eating raises blood sugar and insulin, which pauses fat release and ketone production for a few hours.</small></div></div>
   <div class="li"><div><b>Your new window</b><small>Next eating window opens ${next.toLocaleTimeString([],{weekday:'short',hour:'numeric',minute:'2-digit'})}, then your normal schedule resumes.</small></div></div>
-  <div class="li"><div><b>Not a failure</b><small>Total calories matter most for fat loss. Make this meal protein-rich. <span style="color:var(--ink-3)">Lowe et al., 2020, JAMA Intern Med</span></small></div></div></div>
+  <div class="li"><div><b>Not a failure</b><small>Total calories matter most for fat loss. Make this meal protein-rich. <span style="color:var(--ink-2)">Lowe et al., 2020, JAMA Intern Med</span></small></div></div></div>
   <div class="t-label" style="text-align:center;margin-top:var(--s3);cursor:pointer" onclick="closeSheet()">OK</div>`),400);
  return true};
 
@@ -265,7 +266,7 @@ fastOK=function(){if(!S.fast.on||viewDate!==today())return true;const s=fastStat
 let _fb=null;
 fastOK=function(){if(!S.fast.on||viewDate!==today())return true;const s=fastState();if(s.open)return true;
  const w=fastWin(),hin=Math.max(0,w.h-s.left),wk=(S.fastLog||[]).filter(x=>x[0]>Date.now()-7*864e5).length+1;
- if(!confirm(`Your eating window isn't open yet (${S.fast.proto}). You're ${dur(hin)} into your fast.\n\nIf you eat now, your fast restarts from this meal.\n\nEat anyway?`))return false;
+ {noticeSheet('Outside your eating window',`Your eating window isn't open yet (${S.fast.proto}). You're ${dur(hin)} into your fast.\n\nIf you eat now, your fast restarts from this meal.`);return false}
  S.fastLog??=[];S.fastLog.push([Date.now(),+hin.toFixed(1)]);S.fast.reset=Date.now();save();_fb={wk,hin,h:w.h,next:new Date(Date.now()+w.h*36e5)};schedNotifs();return true};
 function fastBreakBlock(){if(!_fb)return'';const {wk,hin,h,next}=_fb,nt=next.toLocaleTimeString([],{weekday:'short',hour:'numeric',minute:'2-digit'});_fb=null;
  return wk>=3?`<div style="border-left:3px solid var(--accent);padding:2px 0 2px var(--s2);margin-bottom:var(--s3)"><div class="t-title" style="color:var(--accent)">This is the ${wk===3?'third':wk+'th'} time this week</div><p class="t-label" style="margin:6px 0">You ate outside your eating window ${wk} times in 7 days. Please stop — or switch to an easier window you can actually keep.</p><div class="t-caption">Fast restarted · next window opens ${nt}</div><button class="btn sec2" style="margin-top:var(--s2);padding:10px" onclick="closeSheet();push('fasting')">Pick an easier window</button></div>`

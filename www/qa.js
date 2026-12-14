@@ -59,8 +59,8 @@
       ${list.length ? `<div class="plist">${list.map(n => `<div class="li"><div style="flex:1"><b>${esc(n.replace('repwise-', '').replace('.json', ''))}</b></div><button class="pg-link" style="text-decoration:none" data-file="${esc(n)}" onclick="restoreBackup(this.dataset.file)">Restore</button></div>`).join('')}</div>` : `<div class="empty">${window.Capacitor?.Plugins?.Filesystem ? 'No backups yet — the first one is made today.' : 'Daily file backups run in the Android app.'}</div>`}`);
   };
   window.restoreBackup = async name => {
-    if (!confirm(`Restore the backup from ${name.replace('repwise-', '').replace('.json', '')}?\n\nEverything logged after it will be replaced.`)) return;
-    try { const data = RWStore.migrate(await RWStore.readBackup(name)); localStorage.setItem('gq', JSON.stringify(data)); location.reload(); } catch (e) { toast('Couldn’t read that backup'); }
+    if (!(await askSheetP(`Restore the backup from ${name.replace('repwise-', '').replace('.json', '')}?`, 'Everything logged after it will be replaced.', 'Restore'))) return;
+    try { const data = RWStore.migrate(await RWStore.readBackup(name)); if (S.apiKey) data.apiKey = S.apiKey; localStorage.setItem('gq', JSON.stringify(data)); location.reload(); } catch (e) { toast('Couldn’t read that backup'); }
   };
 })();
 

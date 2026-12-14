@@ -93,7 +93,7 @@
     const at = h.search(/<div style="margin-top:var\(--s3\)"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span class="t-label">Protein/);
     h = at > 0 ? h.slice(0, at) + cta + h.slice(at) : h.replace('<div class="qa">', cta + '<div class="qa">');
     // secondary row: scan replaces the duplicate "Add food"
-    h = h.replace(/<div class="qa"><button onclick="foodSheet\(\)">[\s\S]*?<\/button>/, `<div class="qa"><label>${ic('camera')}Scan meal<input type="file" accept="image/*" capture="environment" style="display:none" onchange="analyzePhoto(this)"></label>`);
+    h = h.replace(/<div class="qa"><button onclick="foodSheet\(\)">[\s\S]*?<\/button>/, `<div class="qa"><button onclick="aiPick('meal')">${ic('camera')}Scan meal</button>`);
     return h;
   };
 

@@ -12,11 +12,11 @@ let p;
 test.before(async () => { p = await launch(); });
 test.after(async () => { await p.close(); });
 const ready = async () => { for (let k = 0; k < 40 && !(await p.eval('return typeof V!=="undefined"&&!!V.train&&!!window.L&&typeof startActivity==="function"')); k++) await sleep(150); };
-const wait = ms => `await new Promise(r=>setTimeout(r,${ms}));`;
+const until = (c, ms = 4000) => `await (async()=>{const __e=Date.now()+${ms};while(!(${c})){if(Date.now()>__e)throw new Error(${JSON.stringify('waitFor timed out: ' + c)});await new Promise(r=>setTimeout(r,25))}})();`;
 
 test('cardio screen: asks for location once, shows maps, steps switch, no manual steps', async () => {
   await p.open({ state: baseState(), inject: GEO }); await ready();
-  const r = await p.eval(`trainSub='run';go('train');${wait(500)}render();
+  const r = await p.eval(`trainSub='run';go('train');${until(`LOC.pos&&S.locAsked&&document.querySelector('.leaflet-container')`)}render();
     return {asked:S.locAsked,pos:!!LOC.pos,map:document.querySelectorAll('.leaflet-container').length,manual:/manually/i.test(document.body.innerText),rank:!!document.querySelector('.cd-rank'),oneAtATime:/only one/i.test(document.body.innerText)}`);
   assert.equal(r.asked, 1); assert.ok(r.pos); assert.ok(r.map >= 1); assert.equal(r.manual, false); assert.ok(r.rank); assert.equal(r.oneAtATime, false);
   assert.deepEqual(p.errors, []);
@@ -25,9 +25,9 @@ test('cardio screen: asks for location once, shows maps, steps switch, no manual
 test('maps: one shared helper and tile config; plan layer under the track; recent activities use static previews', async () => {
   const now = Date.now(), pts = [[14.55, 121.02], [14.551, 121.021], [14.552, 121.023]];
   await p.open({ state: baseState({ runs: [1, 2, 3, 4].map(i => ({ type: 'run', ts: now - i * 864e5, pts, dist: 1500, time: 600, d: { run: 1500, walk: 0 }, t: { run: 600, walk: 0 } })) }), inject: GEO }); await ready();
-  const r = await p.eval(`trainSub='run';go('train');${wait(300)}const today=MAPS.today,leafInList=document.querySelectorAll('.cd-act .leaflet-container').length,svgInList=document.querySelectorAll('.cd-act svg').length;
+  const r = await p.eval(`trainSub='run';go('train');${until(`MAPS.today&&MAPS.today.line&&document.querySelectorAll('.cd-act').length`)}const today=MAPS.today,leafInList=document.querySelectorAll('.cd-act .leaflet-container').length,svgInList=document.querySelectorAll('.cd-act svg').length;
     const order=[...today.map._layers?Object.values(today.map._layers):[]].map(l=>l===today.plan?'plan':l===today.line?'line':l===today.extra?'extra':null).filter(Boolean);
-    push('actdetail',S.runs[0].ts);${wait(300)}const detail=document.querySelectorAll('.leaflet-container').length,dm=MAPS['run:'+S.runs[0].ts];
+    push('actdetail',S.runs[0].ts);${until(`MAPS['run:'+S.runs[0].ts]?.line`)}const detail=document.querySelectorAll('.leaflet-container').length,dm=MAPS['run:'+S.runs[0].ts];
     return {tiles:typeof TILES.url==='string'&&!!TILES.attribution,plan:!!today.plan,order,leafInList,svgInList,detail,detailLine:dm.line.getLatLngs().length,ro:!!today.ro,fb:today.el.classList.contains('cmap-fb')===!TILES.key}`);
   assert.ok(r.tiles); assert.ok(r.plan); assert.deepEqual(r.order, ['plan', 'line', 'extra']);
   assert.equal(r.leafInList, 0); assert.ok(r.svgInList >= 4); assert.ok(r.detail >= 1); assert.equal(r.detailLine, 3); assert.ok(r.ro); assert.ok(r.fb);
@@ -36,10 +36,10 @@ test('maps: one shared helper and tile config; plan layer under the track; recen
 
 test('live map: GPS fixes update the map and numbers in place without re-rendering; dragging pauses follow and shows recenter', async () => {
   await p.open({ state: baseState(), inject: GEO }); await ready();
-  const r = await p.eval(`ivPick('free');await goActivity();${wait(400)}let renders=0;const _r=render;render=function(...a){renders++;return _r.apply(this,a)};
-    ${wait(1500)}const pts=RUN.pts.length,dist=$('#ldist').textContent,line=MAPS.live.line.getLatLngs().length,plan=!!MAPS.live.plan;
+  const r = await p.eval(`ivPick('free');await goActivity();${until(`MAPS.live&&RUN.pts.length`)}let renders=0;const _r=render;render=function(...a){renders++;return _r.apply(this,a)};
+    ${until('RUN.pts.length>=6')}const pts=RUN.pts.length,dist=$('#ldist').textContent,line=MAPS.live.line.getLatLngs().length,plan=!!MAPS.live.plan;
     MAPS.live.el.dispatchEvent(new Event('pointerdown'));const paused=MAPS.live.pauseUntil>Date.now(),shown=$('#recenter').classList.contains('show');
-    recenter();const resumed=MAPS.live.pauseUntil===0&&!$('#recenter').classList.contains('show');render=_r;await stopRun();
+    recenter();const resumed=MAPS.live.pauseUntil===0&&!$('#recenter').classList.contains('show');render=_r;await (async()=>{const sp=stopRun();await new Promise(r=>setTimeout(r,80));window.__askOk&&__askOk();await sp})();
     return {renders,pts,dist,line,plan,paused,shown,resumed}`);
   assert.equal(r.renders, 0); assert.ok(r.pts >= 4); assert.equal(r.line, r.pts); assert.notEqual(r.dist, '0.00'); assert.ok(r.plan);
   assert.ok(r.paused); assert.ok(r.shown); assert.ok(r.resumed);
@@ -49,16 +49,16 @@ test('live map: GPS fixes update the map and numbers in place without re-renderi
 test('intervals: 3:1 switches run/walk on schedule; a manual tap holds until the next interval', async () => {
   await p.open({ state: baseState(), inject: GEO }); await ready();
   const r = await p.eval(`startActivity();ivPick('3:1');await goActivity();const a=[RUN.mode,RUN.iv.ph.length];RUN.el=301;ivTick();a.push(RUN.mode);
-    setMode('walk');RUN.el=303;ivTick();a.push(RUN.mode);RUN.el=481;ivTick();a.push(RUN.mode);RUN.el=541;ivTick();a.push(RUN.mode);await stopRun();return a`);
+    setMode('walk');RUN.el=303;ivTick();a.push(RUN.mode);RUN.el=481;ivTick();a.push(RUN.mode);RUN.el=541;ivTick();a.push(RUN.mode);await (async()=>{const sp=stopRun();await new Promise(r=>setTimeout(r,80));window.__askOk&&__askOk();await sp})();return a`);
   assert.deepEqual(r, ['walk', 17, 'run', 'walk', 'walk', 'run']);
   assert.deepEqual(p.errors, []);
 });
 
 test('chip phone: daily steps keep counting during an activity; activity steps = chip delta (survives a reboot); no accelerometer', async () => {
   await p.open({ state: baseState({ steps: {} }), inject: GEO + CHIP }); await ready();
-  const r = await p.eval(`for(let k=0;k<50&&!chipOK();k++)${wait(50)}${wait(300)}await syncSteps();const base=S.steps[today()]||0;ivPick('free');await goActivity();const pedoOn=pedo.on;
+  const r = await p.eval(`${until('chipOK()')}await syncSteps();const base=S.steps[today()]||0;ivPick('free');await goActivity();const pedoOn=pedo.on;
     window.__chip=1400;await chipTick();window.__chip=150;await chipTick();window.__chip=300;RUN.el=600;
-    const c0=S.cardioXp,q0=S.xp.Quads;await stopRun();const run=S.runs.at(-1);
+    const c0=S.cardioXp,q0=S.xp.Quads;await (async()=>{const sp=stopRun();await new Promise(r=>setTimeout(r,80));window.__askOk&&__askOk();await sp})();const run=S.runs.at(-1);
     return {base,pedoOn,steps:run.steps,day:S.steps[today()],act:S.actSteps[today()],cardio:S.cardioXp-c0,quads:S.xp.Quads-q0,xp:run.xp,box:/Automatic steps/.test(stepBox())}`);
   // 1000 → 1400 (+400), reboot to 150 (+150), → 300 (+150) = 700 activity steps, all inside the day's total.
   assert.equal(r.base, 0); assert.equal(r.pedoOn, false); assert.equal(r.steps, 700); assert.equal(r.act, 700); assert.equal(r.day, 700);
@@ -68,8 +68,8 @@ test('chip phone: daily steps keep counting during an activity; activity steps =
 
 test('no-chip phone: each accelerometer step lands once in the day and once in the activity; pedometer stops after', async () => {
   await p.open({ state: baseState({ steps: {} }), inject: GEO }); await ready();
-  const r = await p.eval(`ivPick('free');await goActivity();${wait(150)}const started=pedo.on;const ev=z=>({accelerationIncludingGravity:{x:0,y:0,z}});
-    for(let i=0;i<5;i++){pedo.last=0;stepDetect(ev(14));stepDetect(ev(2))}const during=[S.steps[today()],RUN.steps];RUN.el=300;await stopRun();
+  const r = await p.eval(`ivPick('free');await goActivity();${until('pedo.on')}const started=pedo.on;const ev=z=>({accelerationIncludingGravity:{x:0,y:0,z}});
+    for(let i=0;i<5;i++){pedo.last=0;stepDetect(ev(14));stepDetect(ev(2))}const during=[S.steps[today()],RUN.steps];RUN.el=300;await (async()=>{const sp=stopRun();await new Promise(r=>setTimeout(r,80));window.__askOk&&__askOk();await sp})();
     return {started,during,after:S.steps[today()],act:S.actSteps[today()],stopped:!pedo.on}`);
   assert.ok(r.started); assert.deepEqual(r.during, [5, 5]); assert.equal(r.after, 5); assert.equal(r.act, 5); assert.ok(r.stopped);
   assert.deepEqual(p.errors, []);
@@ -115,7 +115,7 @@ test('plan a route: time goal shows the distance estimate from the usual pace; l
   const runs = [{ type: 'run', ts: Date.now() - 864e5, pts: [], dist: 5000, time: 1500, d: { run: 5000, walk: 0 }, t: { run: 1500, walk: 0 } }];
   await p.open({ state: baseState({ runs }), inject: GEO + ORS }); await ready();
   const r = await p.eval(`${ROUTE_SETUP}startActivity();goalSet('g','time');ivPick('free');goalSet('time',1800);const est=$('#goalest').textContent;goalSet('kind','loop');
-    const btn=[...document.querySelectorAll('#sheet .btn')].map(b=>b.textContent);openRoutes();for(let k=0;k<60&&(ROUTES.busy||!ROUTES.list.length);k++)${wait(50)}
+    const btn=[...document.querySelectorAll('#sheet .btn')].map(b=>b.textContent);openRoutes();${until(`(!ROUTES.busy&&ROUTES.list.length)`)}
     const cards=document.querySelectorAll('.cd-route').length,lines=Object.values(MAPS.plan.plan._layers).length,meters=ROUTES.meters;
     pickRoute(2);const sel=document.querySelectorAll('.cd-route')[2].classList.contains('on');
     const other=Object.values(MAPS.plan.plan._layers).find(l=>l.getLatLngs().length&&l.options.weight===4);other.fire('click');const tapped=ROUTES.sel!==2&&document.querySelectorAll('.cd-route.on').length===1;
@@ -127,8 +127,8 @@ test('plan a route: time goal shows the distance estimate from the usual pace; l
 
 test('plan a route: Reroll disables while fetching and returns ≥ 3 routes not shown before', async () => {
   await p.open({ state: baseState(), inject: GEO + ORS }); await ready();
-  const r = await p.eval(`${ROUTE_SETUP}startActivity();goalSet('g','distance');goalSet('dist',5000);openRoutes();for(let k=0;k<60&&(ROUTES.busy||!ROUTES.list.length);k++)${wait(50)}
-    const first=ROUTES.list.slice();const pr=loadRoutes(true);${wait(10)}const dis=$('#reroll').disabled,txt=$('#reroll').textContent;await pr;
+  const r = await p.eval(`${ROUTE_SETUP}startActivity();goalSet('g','distance');goalSet('dist',5000);openRoutes();${until(`(!ROUTES.busy&&ROUTES.list.length)`)}
+    const first=ROUTES.list.slice();const pr=loadRoutes(true);${until(`$('#reroll')?.disabled`)}const dis=$('#reroll').disabled,txt=$('#reroll').textContent;await pr;
     const second=ROUTES.list.slice();const ov=Math.max(0,...second.flatMap(a=>first.map(b=>RWRoutes.overlap(a.pts,b.pts))));
     return {n1:first.length,n2:second.length,dis,txt,ov,cards:document.querySelectorAll('.cd-route').length}`);
   assert.ok(r.n1 >= 3); assert.ok(r.n2 >= 3); assert.ok(r.dis); assert.match(r.txt, /Finding new routes/); assert.ok(r.ov <= 0.7); assert.equal(r.cards, r.n2);
@@ -137,7 +137,7 @@ test('plan a route: Reroll disables while fetching and returns ≥ 3 routes not 
 
 test('plan a route: fewer than 3 valid routes shows what exists with a one-line note; errors offer starting without a route', async () => {
   await p.open({ state: baseState(), inject: GEO + ORS }); await ready();
-  const r = await p.eval(`${ROUTE_SETUP}window.__orsValid=2;startActivity();goalSet('g','distance');openRoutes();for(let k=0;k<80&&(ROUTES.busy||!ROUTES.list.length);k++)${wait(50)}
+  const r = await p.eval(`${ROUTE_SETUP}window.__orsValid=2;startActivity();goalSet('g','distance');openRoutes();${until(`(!ROUTES.busy&&ROUTES.list.length)`)}
     const few={n:ROUTES.list.length,msg:($('#routemsg')||{}).textContent};
     return {few,escape:[...document.querySelectorAll('.btn')].some(b=>/Start without a route/.test(b.textContent))}`);
   assert.ok(r.few.n >= 1 && r.few.n < 3); assert.match(r.few.msg, /Only \d different routes? found/); assert.ok(r.escape);
@@ -146,10 +146,10 @@ test('plan a route: fewer than 3 valid routes shows what exists with a one-line 
 
 test('plan a route: live map draws the dashed plan, shows km to go and Off route; the plan is saved with planned vs actual', async () => {
   await p.open({ state: baseState(), inject: GEO + ORS }); await ready();
-  const r = await p.eval(`${ROUTE_SETUP}startActivity();goalSet('g','distance');goalSet('dist',3000);ivPick('1:1');openRoutes();for(let k=0;k<60&&(ROUTES.busy||!ROUTES.list.length);k++)${wait(50)}
-    startWithRoute();for(let k=0;k<40&&!RUN?.plan;k++)${wait(50)}${wait(800)}const live=MAPS.live,planLayers=Object.values(live.plan._layers),dash=planLayers[0]?.options.dashArray,iv=!!RUN.iv;
+  const r = await p.eval(`${ROUTE_SETUP}startActivity();goalSet('g','distance');goalSet('dist',3000);ivPick('1:1');openRoutes();${until(`(!ROUTES.busy&&ROUTES.list.length)`)}
+    startWithRoute();${until(`RUN?.plan&&RUN.pts.length>=3&&MAPS.live?.plan&&Object.keys(MAPS.live.plan._layers).length&&/km to go/.test($('#lplan')?.textContent)`)}const live=MAPS.live,planLayers=Object.values(live.plan._layers),dash=planLayers[0]?.options.dashArray,iv=!!RUN.iv;
     const left=$('#lplan').textContent;RUN.pts.push([14.70,121.20]);planTrack();RUN.offSince=Date.now()-21000;liveStats();const off=$('#loff').classList.contains('show');
-    RUN.el=900;await stopRun();const run=S.runs.at(-1);push('actdetail',run.ts);${wait(200)}
+    RUN.el=900;await (async()=>{const sp=stopRun();await new Promise(r=>setTimeout(r,80));window.__askOk&&__askOk();await sp})();const run=S.runs.at(-1);push('actdetail',run.ts);${until(`MAPS['run:'+run.ts]?.plan&&$('#planvs')`)}
     return {dash,iv,left,off,plan:run.plan&&{kind:run.plan.kind,goal:run.plan.goal,target:run.plan.target,pts:run.plan.pts.length>10},vs:($('#planvs')||{}).textContent,detailPlan:Object.values(MAPS['run:'+run.ts].plan._layers).length}`);
   assert.equal(r.dash, '8 10'); assert.ok(r.iv); assert.match(r.left, /km to go/); assert.ok(r.off);
   assert.deepEqual(r.plan, { kind: 'loop', goal: 'distance', target: 3000, pts: true }); assert.match(r.vs, /Planned vs actual/); assert.match(r.vs, /km planned/); assert.equal(r.detailPlan, 1);
@@ -159,9 +159,9 @@ test('plan a route: live map draws the dashed plan, shows km to go and Off route
 test('plan a route: no key → one-time setup (opt-in); saving a key finds routes; a rejected key asks again; key can be removed', async () => {
   await p.open({ state: baseState(), inject: GEO + ORS }); await ready();
   const r = await p.eval(`LOC.pos=[14.5547,121.0244];LOC.state='granted';RWRoutes._state.session={};RWRoutes._state.cache={};startActivity();goalSet('g','distance');
-    const hint=/one-time setup/.test($('#sheet').textContent);openRoutes();${wait(100)}const setup=!!$('.cd-key'),calls0=window.__orsCalls,escape=[...document.querySelectorAll('.btn')].some(b=>/Start without a route/.test(b.textContent));
+    const hint=/one-time setup/.test($('#sheet').textContent);openRoutes();${until(`$('.cd-key')`)}const setup=!!$('.cd-key'),calls0=window.__orsCalls,escape=[...document.querySelectorAll('.btn')].some(b=>/Start without a route/.test(b.textContent));
     $('#orskey').value='short';saveOrsKey();const stillSetup=!!$('.cd-key');
-    $('#orskey').value='my-own-key-0123456789abcdef';saveOrsKey();for(let k=0;k<60&&(ROUTES.busy||!ROUTES.list.length);k++)${wait(50)}
+    $('#orskey').value='my-own-key-0123456789abcdef';saveOrsKey();${until(`(!ROUTES.busy&&ROUTES.list.length)`)}
     const found=ROUTES.list.length,saved=S.orsKey,stored=JSON.parse(localStorage.getItem('gq')).orsKey;
     const real=window.fetch;window.fetch=async()=>({ok:false,status:403,json:async()=>({})});await loadRoutes(true);window.fetch=real;const rejected={setup:!!$('.cd-key'),msg:($('#routemsg')||{}).textContent};
     removeOrsKey();return {hint,setup,calls0,escape,stillSetup,found,saved,stored,rejected,removed:S.orsKey===''&&RWRoutes.config.key===''&&!!$('.cd-key')}`);
@@ -173,11 +173,73 @@ test('plan a route: no key → one-time setup (opt-in); saving a key finds route
 
 test('route suggestions are optional: maps and activities work without a key; Cardio has a setup row with step-by-step instructions', async () => {
   await p.open({ state: baseState(), inject: GEO }); await ready();
-  const r = await p.eval(`trainSub='run';go('train');${wait(300)}const row=[...document.querySelectorAll('.cd-toggle')].find(x=>/Route suggestions/.test(x.textContent));
-    const off=/Off · optional/.test(row.textContent),maps=document.querySelectorAll('.leaflet-container').length;row.click();${wait(100)}
+  const r = await p.eval(`trainSub='run';go('train');${until(`[...document.querySelectorAll('.cd-toggle,.list .row')].some(x=>/Route suggestions/.test(x.textContent))`)}const row=[...document.querySelectorAll('.cd-toggle,.list .row')].find(x=>/Route suggestions/.test(x.textContent));
+    const off=/Off · optional/.test(row.textContent),maps=document.querySelectorAll('.leaflet-container').length;row.click();${until(`$('.cd-key ol li')`)}
     const steps=document.querySelectorAll('.cd-key ol li').length,link=!!document.querySelector('.cd-key a[href="https://account.heigit.org"]'),noStart=![...document.querySelectorAll('.btn')].some(b=>/Start without a route/.test(b.textContent));
-    $('#orskey').value='my-own-key-0123456789abcdef';saveOrsKey();${wait(100)}const back=trainSub==='run'&&!stack.length,on=/On · uses your own/.test(document.body.textContent);
-    ivPick('free');await goActivity();${wait(400)}const live=!!MAPS.live;await stopRun();return {off,maps,steps,link,noStart,back,on,live}`);
+    $('#orskey').value='my-own-key-0123456789abcdef';saveOrsKey();${until(`!$('.cd-key')`)}const back=trainSub==='run'&&!stack.length,on=/On · uses your own/.test(document.body.textContent);
+    ivPick('free');await goActivity();${until('MAPS.live')}const live=!!MAPS.live;await (async()=>{const sp=stopRun();await new Promise(r=>setTimeout(r,80));window.__askOk&&__askOk();await sp})();return {off,maps,steps,link,noStart,back,on,live}`);
   assert.ok(r.off); assert.ok(r.maps >= 1); assert.equal(r.steps, 4); assert.ok(r.link); assert.ok(r.noStart); assert.ok(r.back); assert.ok(r.on); assert.ok(r.live);
+  assert.deepEqual(p.errors, []);
+});
+
+test('gps: a teleport or implausible speed is not added to distance; normal tracking still counts', async () => {
+  await p.open({ state: baseState(), inject: GEO }); await ready();
+  const r = await p.eval(`ivPick('free');await goActivity();${until('RUN.pts.length')}clearInterval(RUN.watch);RUN.pts=[];RUN.dist=0;RUN.d={run:0,walk:0};RUN.fixT=0;RUN.gap=false;
+    const t0=Date.now(),fix=(la,lo,s,acc=5)=>gpsFix({coords:{latitude:la,longitude:lo,accuracy:acc},timestamp:t0+s*1000});
+    for(let i=0;i<20;i++)fix(14.676+i*0.000045,121.0437,i);const normal=RUN.dist;
+    fix(37.4220,-122.0840,20);const afterJump=RUN.dist;fix(14.676+20*0.000045,121.0437,21);const back=RUN.dist;
+    fix(14.676+20*0.000045+0.01,121.0437,22);const fast=RUN.dist;fix(14.676+21*0.000045,121.0437,23,500);const poor=RUN.dist;
+    const kcal=actKcal(RUN);await (async()=>{const sp=stopRun();await new Promise(r=>setTimeout(r,80));window.__askOk&&__askOk();await sp})();
+    return {normal,afterJump,back,fast,poor,kcal}`);
+  assert.ok(r.normal > 90 && r.normal < 110, 'normal ' + r.normal);
+  assert.equal(r.afterJump, r.normal); assert.ok(r.back - r.normal < 10); assert.equal(r.fast, r.back); assert.equal(r.poor, r.back);
+  assert.ok(r.kcal < 1000, 'kcal ' + r.kcal);
+  assert.deepEqual(p.errors, []);
+});
+
+test('gps: after a real relocation the track resumes there without counting the gap', async () => {
+  await p.open({ state: baseState(), inject: GEO }); await ready();
+  const r = await p.eval(`ivPick('free');await goActivity();${until('RUN.pts.length')}clearInterval(RUN.watch);RUN.pts=[];RUN.dist=0;RUN.d={run:0,walk:0};RUN.fixT=0;RUN.gap=false;
+    const t0=Date.now(),fix=(la,lo,s)=>gpsFix({coords:{latitude:la,longitude:lo,accuracy:5},timestamp:t0+s*1000});
+    fix(14.676,121.0437,0);fix(14.67605,121.0437,1);fix(14.70,121.0437,2);fix(14.70,121.0437,2.5);fix(14.70,121.0437,3);const stuck=RUN.dist;for(let i=0;i<8;i++)fix(14.70+i*0.00009,121.0437,4+i*2);
+    const r={stuck,dist:RUN.dist,last:RUN.pts.at(-1)[0]};await (async()=>{const sp=stopRun();await new Promise(r=>setTimeout(r,80));window.__askOk&&__askOk();await sp})();return r`);
+  assert.ok(r.stuck < 10, 'stuck ' + r.stuck); assert.ok(r.last > 14.69); assert.ok(r.dist < 40, 'dist ' + r.dist);
+  assert.deepEqual(p.errors, []);
+});
+
+test('map: when tiles fail (offline) a visible message shows over the map', async () => {
+  await p.open({ state: baseState(), inject: GEO }); await ready();
+  const r = await p.eval(`const el=document.createElement('div');el.style.cssText='width:300px;height:200px';document.body.appendChild(el);
+    const sv=TILES.fallback.url,sk=TILES.key;TILES.key='';TILES.fallback.url='https://127.0.0.1:1/{z}/{x}/{y}.png';const m=makeMap(el,{center:[14.6,121],zoom:13});TILES.fallback.url=sv;TILES.key=sk;
+    ${until(`el.querySelector('.cmap-err')`, 8000)}const t=el.querySelector('.cmap-err').textContent,vis=el.querySelector('.cmap-err').offsetHeight>0;m.map.remove();el.remove();return {t,vis}`);
+  assert.match(r.t, /offline/i); assert.ok(r.vis);
+});
+
+test('no navigator.permissions (Android WebView): cardio detects granted location, hides the allow card, centres on position', async () => {
+  const NOPERM = `(()=>{Object.defineProperty(navigator,'permissions',{value:undefined,configurable:true});
+   navigator.geolocation.getCurrentPosition=ok=>setTimeout(()=>ok({coords:{latitude:14.6,longitude:121.05,accuracy:8},timestamp:Date.now()}),30);})();`;
+  await p.open({ state: baseState({ locAsked: 1 }), inject: NOPERM }); await ready();
+  const r = await p.eval(`trainSub='run';go('train');${until(`LOC.state==='granted'&&LOC.pos&&MAPS.today`)}render();${until(`!document.querySelector('.cd-loc')`)}
+    const c=MAPS.today.map.getCenter();return {card:!!document.querySelector('.cd-loc'),lat:c.lat,lng:c.lng}`);
+  assert.equal(r.card, false); assert.ok(Math.abs(r.lat - 14.6) < 0.01); assert.ok(Math.abs(r.lng - 121.05) < 0.01);
+  assert.deepEqual(p.errors, []);
+});
+
+test('no position: today map fits the runs of today instead of the default centre', async () => {
+  const NOGEO = `(()=>{Object.defineProperty(navigator,'permissions',{value:undefined,configurable:true});navigator.geolocation.getCurrentPosition=()=>{};})();`;
+  const pts = [[14.55, 121.02], [14.551, 121.021], [14.552, 121.023]];
+  await p.open({ state: baseState({ locAsked: 1, runs: [{ type: 'run', ts: Date.now() - 60000, pts, dist: 300, time: 120, d: { run: 300, walk: 0 }, t: { run: 120, walk: 0 } }] }), inject: NOGEO }); await ready();
+  const r = await p.eval(`trainSub='run';go('train');${until(`MAPS.today&&MAPS.today.fitRuns`)}const c=MAPS.today.map.getCenter();return {lat:c.lat,lng:c.lng}`);
+  assert.ok(Math.abs(r.lat - 14.551) < 0.005); assert.ok(Math.abs(r.lng - 121.0215) < 0.005);
+  assert.deepEqual(p.errors, []);
+});
+
+test('stale GPS fix from before the activity started is not the first point', async () => {
+  const STALE = `(()=>{let i=0;navigator.geolocation.getCurrentPosition=ok=>setTimeout(()=>ok({coords:{latitude:14.5547,longitude:121.0244,accuracy:8},timestamp:Date.now()}),30);
+   navigator.geolocation.watchPosition=ok=>{ok({coords:{latitude:14.5557,longitude:121.0244,accuracy:8},timestamp:Date.now()-30000});return setInterval(()=>{i++;ok({coords:{latitude:14.5547+i*0.0002,longitude:121.0244,accuracy:8},timestamp:Date.now()})},200)};
+   navigator.geolocation.clearWatch=t=>clearInterval(t);navigator.permissions.query=async()=>({state:'granted',onchange:null});})();`;
+  await p.open({ state: baseState(), inject: STALE }); await ready();
+  const r = await p.eval(`ivPick('free');await goActivity();${until('RUN.pts.length>=2')}const first=RUN.pts[0];await (async()=>{const sp=stopRun();await new Promise(r=>setTimeout(r,80));window.__askOk&&__askOk();await sp})();return first`);
+  assert.ok(r[0] < 14.5555);
   assert.deepEqual(p.errors, []);
 });

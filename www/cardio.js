@@ -15,7 +15,9 @@ function dropMap(k){try{MAPS[k]?.ro?.disconnect();MAPS[k]?.map.remove()}catch(e)
 // Layers bottom → top: plan (a planned route, dashed), line (the GPS track, red), extra (start / current / end dots).
 function makeMap(el,o={}){const map=L.map(el,{zoomControl:false,attributionControl:true,dragging:o.interactive!==false,touchZoom:o.interactive!==false,doubleClickZoom:o.interactive!==false,scrollWheelZoom:false,boxZoom:false,keyboard:false});
  map.attributionControl.setPrefix(false);const t=TILES.key?TILES:TILES.fallback;
- L.tileLayer(t.url,{key:TILES.key,subdomains:TILES.subdomains,maxZoom:t.maxZoom,attribution:t.attribution,detectRetina:false}).addTo(map);if(!TILES.key)el.classList.add('cmap-fb');
+ const tl=L.tileLayer(t.url,{key:TILES.key,subdomains:TILES.subdomains,maxZoom:t.maxZoom,attribution:t.attribution,detectRetina:false}).addTo(map);if(!TILES.key)el.classList.add('cmap-fb');
+ tl.on('tileerror',()=>{if(el.querySelector('.leaflet-tile-loaded'))return;if(!el.querySelector('.cmap-err'))el.insertAdjacentHTML('beforeend','<div class="cmap-err">Map can\'t load right now (offline?). Your route is still being recorded.</div>')});
+ tl.on('tileload',()=>el.querySelector('.cmap-err')?.remove());
  const m={el,map,plan:L.layerGroup().addTo(map),line:L.polyline([],{color:'var(--accent)',weight:5,lineCap:'round',lineJoin:'round'}).addTo(map),extra:L.layerGroup().addTo(map),fit:false,pauseUntil:0};
  // Size can be 0 while a screen or sheet animates in: re-measure whenever the element actually gets a size.
  if(window.ResizeObserver){m.ro=new ResizeObserver(()=>{if(el.offsetWidth&&el.offsetHeight)map.invalidateSize({pan:false})});m.ro.observe(el)}
@@ -29,7 +31,7 @@ const dotOn=(m,p,c,r=7)=>L.circleMarker(p,{radius:r,color:'var(--on-accent)',wei
 function drawMap(key,m){const runs=key==='today'?S.runs.filter(r=>iso(r.ts)===today()):[],pts=key==='live'?(RUN?.pts||[]):key.startsWith('run:')?(S.runs.find(r=>String(r.ts)===key.slice(4))?.pts||[]):[];
  m.extra.clearLayers();
  if(key==='today'){runs.forEach(r=>{if(r.pts.length>1)L.polyline(r.pts,{color:'var(--accent)',weight:4,opacity:.8,interactive:false}).addTo(m.extra)});
-  if(LOC.pos){dotOn(m,LOC.pos,'#2563eb',8);if(!m.fit){m.map.setView(LOC.pos,16);m.fit=true}}return}
+  if(LOC.pos){dotOn(m,LOC.pos,'#2563eb',8);if(!m.fit){m.map.setView(LOC.pos,16);m.fit=true}}else if(!m.fitRuns){const all=runs.flatMap(r=>r.pts||[]);if(all.length){m.map.fitBounds(L.latLngBounds(all),{padding:[24,24],maxZoom:17});m.fitRuns=true}}return}
  if(key==='plan')return drawPicker(m);
  const plan=key==='live'?RUN?.plan:S.runs.find(r=>String(r.ts)===key.slice(4))?.plan;
  if(plan&&!m.planOn){L.polyline(plan.pts,{color:'var(--accent-2)',weight:5,opacity:.45,dashArray:'8 10',interactive:false}).addTo(m.plan);m.planOn=true}
@@ -51,7 +53,11 @@ function recenter(){const m=MAPS.live,p=RUN?.pts.at(-1)||LOC.pos;if(!m)return;m.
 
 // ================= LOCATION PERMISSION =================
 const LOC={state:'unknown',pos:null};
-async function locState(){try{const p=await navigator.permissions.query({name:'geolocation'});LOC.state=p.state;p.onchange=()=>{LOC.state=p.state;if(tab==='train'&&trainSub==='run')render()}}catch(e){}}
+async function locState(){try{if(!navigator.permissions?.query)throw 0;const p=await navigator.permissions.query({name:'geolocation'});LOC.state=p.state;p.onchange=()=>{LOC.state=p.state;if(tab==='train'&&trainSub==='run')render()}}catch(e){LOC.probe=true;locProbe()}}
+async function locProbe(){if(LOC.probing||Date.now()-(LOC.probedAt||0)<3000)return;LOC.probing=true;LOC.probedAt=Date.now();const was=LOC.state,had=!!LOC.pos;
+ try{const G=window.Capacitor?.Plugins?.Geolocation;if(G?.checkPermissions){const r=await G.checkPermissions(),v=r.location||r.coarseLocation;LOC.state=v==='granted'?'granted':v==='denied'?'denied':'prompt';if(LOC.state==='granted')askLocation(true)}
+  else if(navigator.geolocation)await new Promise(res=>navigator.geolocation.getCurrentPosition(p=>{LOC.pos=[p.coords.latitude,p.coords.longitude];LOC.state='granted';res()},e=>{if(e.code===1)LOC.state='denied';res()},{enableHighAccuracy:true,timeout:20000,maximumAge:60000}))}catch(e){}
+ finally{LOC.probing=false}if((LOC.state!==was||!had&&LOC.pos)&&tab==='train'&&trainSub==='run'&&!stack.length)render()}
 function askLocation(quiet){if(!navigator.geolocation)return quiet||toast('Location is not available on this phone');
  navigator.geolocation.getCurrentPosition(p=>{LOC.pos=[p.coords.latitude,p.coords.longitude];LOC.state='granted';if(!quiet)toast('📍 Location on — your runs will be mapped');if(tab==='train'&&trainSub==='run')render()},
   e=>{if(e.code===1){LOC.state='denied';if(!quiet)toast('📍 Location blocked — allow it in phone Settings → Apps → RepWise → Permissions')}if(tab==='train'&&trainSub==='run')render()},{enableHighAccuracy:true,timeout:20000,maximumAge:60000})}
@@ -70,11 +76,10 @@ let syncQ=Promise.resolve();const _syncC=syncSteps;syncSteps=function(){return s
 function setAutoSteps(on){S.autoSteps=on;save();if(on){stepBaseline().then(()=>toast('👟 Automatic steps on'))}else toast('Automatic steps off');render()}
 // Activity steps on chip phones = the chip's change between start and finish (a drop means the phone rebooted mid-run).
 // One read at a time (a timer tick and Finish can overlap); daily steps sync from the same readings.
-async function chipTick(R=RUN){if(!R?.chip)return;if(R.chipP)return R.chipP;R.chipP=(async()=>{if(S.autoSteps)await syncSteps();const t=await chipRead();if(t!=null){R.chip.acc+=t>=R.chip.last?t-R.chip.last:t;R.chip.last=t;R.steps=R.chip.acc}})();
- try{await R.chipP}finally{R.chipP=null}}
+function chipTick(R=RUN){if(!R?.chip)return Promise.resolve();const skip=!!R.paused;return R.chipP=(R.chipP||Promise.resolve()).then(async()=>{if(S.autoSteps)await syncSteps();const t=await chipRead();if(t==null)return;if(!skip)R.chip.acc+=t>=R.chip.last?t-R.chip.last:t;R.chip.last=t;R.steps=R.chip.acc}).catch(e=>console.error(e))}
 stepBox=function(){const hw=stepSt.available&&stepSt.granted,last=S.ss?.at;
  if(hw)return`<div class="cd-toggle"><div><b>Automatic steps</b><small>${S.autoSteps?`All day, even with the app closed${RUN?' · includes your activity':''}${last?` · synced ${new Date(last).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}`:''}`:'Off — no steps are being counted'}</small></div><button class="sw ${S.autoSteps?'on':''}" role="switch" aria-checked="${S.autoSteps}" aria-label="Automatic steps" onclick="setAutoSteps(${!S.autoSteps})"><i></i></button></div>`;
- if(stepSt.available)return`<button class="btn" onclick="enableSteps()">👟 Turn on automatic steps</button><p class="t-caption" style="margin-top:8px">Uses your phone's step-counter chip. Asks for "Physical activity" permission once.</p>`;
+ if(stepSt.available)return`<button class="btn sec2" onclick="enableSteps()">👟 Turn on automatic steps</button><p class="t-caption" style="margin-top:8px">Uses your phone's step-counter chip. Asks for "Physical activity" permission once.</p>`;
  return`<div class="cd-toggle"><div><b>Count steps with the app open</b><small>This phone has no step-counter chip, so steps only count while RepWise is on screen.</small></div><button class="sw ${pedo.on?'on':''}" role="switch" aria-checked="${pedo.on}" aria-label="Count steps" onclick="${pedo.on?'stopPedo()':'startPedo()'};render()"><i></i></button></div>`};
 const _enC=enableSteps;enableSteps=async function(){S.autoSteps=true;await _enC()};
 
@@ -93,7 +98,7 @@ function stepXP(){const d=today(),n=netSteps(d),g=S.stepXp[d]??={k:0,ov:0,pr:0},
 function runXP(r){const base=Math.round(r.d.run/1000*60+r.d.walk/1000*30+r.time/60),prev=S.runs.filter(x=>x!==r&&x.ts<r.ts),last=prev.at(-1),pc=x=>x.dist>=500?x.time/x.dist:Infinity;
  const pr=prev.length&&(r.dist>Math.max(...prev.map(x=>x.dist))||(r.dist>=1000&&pc(r)<Math.min(...prev.filter(x=>x.dist>=1000).map(pc)))),ov=!pr&&last&&(r.dist>last.dist||pc(r)<pc(last));
  return{xp:Math.round(base*(pr?2:ov?1.5:1)),pr,ov}}
-function cardioRank(){const r=rankOf(S.cardioXp);return`<div class="cd-rank" onclick="push('cardiorank')"><div class="cd-rk-top">${typeof rankBadge==='function'?rankBadge(r.idx,40):''}<div style="flex:1"><small>Cardio rank</small><b style="color:${r.color}">${r.name}</b></div><span class="chev">›</span></div>
+function cardioRank(){const r=rankOf(S.cardioXp);return`<div class="cd-rank" onclick="push('cardiorank')"><div class="cd-rk-top">${typeof rankBadge==='function'?rankBadge(r.idx,40):''}<div style="flex:1"><small>Cardio rank</small><b style="color:color-mix(in srgb,${r.color} 50%,var(--ink))">${r.name}</b></div><span class="chev">›</span></div>
  <div class="bar" style="margin-top:10px"><i style="width:${r.cur/r.need*100}%;background:${r.color}"></i></div><small class="num">${r.cur.toLocaleString()} / ${r.need.toLocaleString()} XP · beat your last run or yesterday's steps for bonus XP</small></div>`}
 V.cardiorank=()=>{const r=rankOf(S.cardioXp);return`<div class="top">${backBtn()}<h1 style="font-size:22px;flex:1;margin-left:var(--s1)">Cardio rank</h1><span></span></div>
  ${cardioRank().replace(' onclick="push(\'cardiorank\')"','').replace('<span class="chev">›</span>','')}
@@ -206,9 +211,15 @@ const offRoute=()=>!!RUN?.offSince&&Date.now()-RUN.offSince>=20000;
 // activity if the activity started it.
 const _srC=startRun;startRun=function(type){const was=pedo.on;if(chipOK())pedo.on=true;_srC(type);if(chipOK())pedo.on=was;else if(RUN)RUN.pedoMine=!was};
 // GPS fixes update the map and numbers in place; no full re-render (that rebuilt the whole screen every fix).
-gpsFix=function(p){if(!RUN||RUN.paused)return;const c=[p.coords.latitude,p.coords.longitude],acc=p.coords.accuracy;RUN.lastFix=Date.now();RUN.acc=Math.round(acc);
- if(acc>35){if(!RUN.pts.length){RUN.pts.push(c);RUN.gap=true}return liveUpdate()}
- const l=RUN.pts.at(-1);if(l&&!RUN.gap){const d=hav(l,c);if(d<3)return liveStats();RUN.dist+=d;RUN.d[RUN.mode]+=d}RUN.gap=false;RUN.pts.push(c);liveUpdate()};
+const GPS_MAX_MPS=15;
+gpsFix=function(p){if(!RUN||RUN.paused||(p.timestamp&&p.timestamp<RUN.ts))return;const c=[p.coords.latitude,p.coords.longitude],acc=p.coords.accuracy;RUN.lastFix=Date.now();RUN.acc=Math.round(acc);
+ if(!(acc<=35)||!isFinite(c[0])||!isFinite(c[1])){if(!RUN.pts.length&&isFinite(c[0])&&isFinite(c[1])){RUN.pts.push(c);RUN.gap=true}return liveUpdate()}
+ const now=p.timestamp||Date.now(),l=RUN.pts.at(-1);
+ if(l&&!RUN.gap){const d=hav(l,c),dt=Math.max(1,(now-(RUN.fixT||now))/1000);if(d<3)return liveStats();
+  if(d>Math.max(50,acc*2)&&d/dt>GPS_MAX_MPS){const j=RUN.jump;if(j&&hav(j.c,c)/Math.max(1,(now-j.t)/1000)<=GPS_MAX_MPS&&++j.n>=5&&now-j.t0>=10000){RUN.jump=null;RUN.pts.push(c);RUN.fixT=now;RUN.gap=false;return liveUpdate()}
+   if(!j||hav(j.c,c)/Math.max(1,(now-j.t)/1000)>GPS_MAX_MPS)RUN.jump={c,t:now,t0:now,n:1};else{j.c=c;j.t=now}return liveStats()}
+  RUN.dist+=d;RUN.d[RUN.mode]+=d}
+ RUN.jump=null;RUN.gap=false;RUN.fixT=now;RUN.pts.push(c);liveUpdate()};
 function liveUpdate(){planTrack();if(stack.at(-1)?.[0]!=='runlive')return;const m=MAPS.live;if(m)drawMap('live',m);if(RUN.pts.length)$('#livemsg')?.remove();liveStats()}
 function liveStats(){const R=RUN;if(!R||stack.at(-1)?.[0]!=='runlive')return;const set=(id,v)=>{const e=$('#'+id);if(e&&e.textContent!==String(v))e.textContent=v};
  set('ldist',(R.dist/1000).toFixed(2));set('lpace',pace(R.el,R.dist));set('lkcal',actKcal(R));set('lrun',(R.d.run/1000).toFixed(2));set('lwalk',(R.d.walk/1000).toFixed(2));set('lsteps',R.steps);
@@ -250,7 +261,7 @@ V.runlive=()=>{const R=RUN;if(!R)return V.run();const on=m=>m==='pause'?R.paused
 // (counted by automatic steps or the accelerometer) and are recorded as activity steps so step XP skips them.
 stopRun=async function(){const R=RUN;if(!R)return;navigator.geolocation.clearWatch(R.watch);clearInterval(R.timer);clearInterval(R.ivT);clearInterval(R.uiT);
  if(R.chip){await R.chipP;await chipTick(R)}if(R.pedoMine&&pedo.on)stopPedo();
- if(R.dist<20&&!confirm('Very short activity. Save anyway?')){RUN=null;dropMap('live');syncSteps();go('train');return}
+ if(R.dist<20&&!(await askSheetP('Very short activity','Less than 20 m was recorded. Save it anyway?','Save',{danger:false,cancel:'Discard'}))){RUN=null;dropMap('live');syncSteps();go('train');return}
  RUN=null;dropMap('live');const type=R.d.run>20&&R.d.walk>20?'mix':R.d.run>=R.d.walk?'run':'walk',kcal=actKcal(R),d=today();
  const r={type,ts:R.ts,pts:R.pts,dist:Math.round(R.dist),time:Math.round(R.el),steps:R.steps,d:{run:Math.round(R.d.run),walk:Math.round(R.d.walk)},t:{run:Math.round(R.t.run),walk:Math.round(R.t.walk)},kcal,...(R.iv?{fmt:R.iv.f}:{}),...(R.plan?{plan:{goal:R.plan.goal,target:R.plan.target,kind:R.plan.kind,pts:R.plan.pts,len:R.plan.len}}:{}),...(R.goal?{goal:{g:R.goal.g,target:R.goal.target,hit:R.goal.hit}}:{})};
  // Automatic steps off: the activity's chip steps still belong in today's total.
@@ -262,9 +273,11 @@ stopRun=async function(){const R=RUN;if(!R)return;navigator.geolocation.clearWat
 
 // ================= CARDIO SCREEN =================
 V.run=()=>{const t=targets(),st=S.steps[today()]||0,km=st*0.00076,kc=Math.round(km*0.6*S.profile.weight),tot=S.runs.reduce((s,r)=>s+r.dist,0),act=Math.min(st,st-netSteps(today()));
- if(LOC.state!=='granted'&&!S.locAsked){S.locAsked=1;save();setTimeout(()=>askLocation(true),300)}else if(LOC.state==='granted'&&!LOC.pos)setTimeout(()=>askLocation(true),300);
+ if(LOC.probe)setTimeout(locProbe,300);else if(LOC.state!=='granted'&&!S.locAsked){S.locAsked=1;save();setTimeout(()=>askLocation(true),300)}else if(LOC.state==='granted'&&!LOC.pos)setTimeout(()=>askLocation(true),300);
  return`<div class="top"><h1>Cardio</h1><span class="chip">👟 ${(tot/1000).toFixed(1)} km total</span></div>
- ${locCard()}${cardioRank()}
+ ${locCard()}
+ <div class="card"><p class="t-body" style="margin-bottom:var(--s1)">A run or walk you start on purpose. GPS maps your route, and intervals like <b>1:1</b> or <b>3:1</b> switch run / walk for you.</p>
+ <button class="btn" onclick="${RUN?"push('runlive')":'startActivity()'}">${RUN?'⏱ Back to your activity':'Start activity'}</button></div>
  <div class="sec">Automatic steps<small>whole day</small></div>
  <div class="card" style="text-align:center">${ring(st/t.steps,'#e3262f',`<div class="big" id="stepnow">${st.toLocaleString()}</div><div class="muted">of ${t.steps.toLocaleString()} steps</div>`)}
  ${act>0?`<p class="t-caption" id="stepact">Includes ${act.toLocaleString()} steps from activities</p>`:''}
@@ -272,11 +285,8 @@ V.run=()=>{const t=targets(),st=S.steps[today()]||0,km=st*0.00076,kc=Math.round(
  <div style="text-align:left">${stepBox()}</div>
  <div class="cd-mapwrap" style="margin-top:12px">${mapEl('today',180)}${LOC.pos?'':'<div class="cd-mapmsg">📍 Allow location to see where you are</div>'}</div>
  <p class="t-caption" style="text-align:left;margin-top:8px">Counts every step of your day — class, work, errands — even when you're not thinking about it. No GPS, so it doesn't draw a route; today's activities show on the map.</p></div>
- <div class="sec">Activity<small>dedicated cardio</small></div>
- <div class="card"><p class="t-body" style="margin-bottom:12px">A run or walk you start on purpose. GPS maps your route, and interval formats like <b>1:1</b> or <b>3:1</b> switch run / walk for you.</p>
- <button class="btn" onclick="${RUN?"push('runlive')":'startActivity()'}">${RUN?'⏱ Back to your activity':'Start activity'}</button>
- <p class="t-caption" style="margin-top:8px">Steps during an activity still count toward your daily total.</p>
- <div class="cd-toggle" style="cursor:pointer" onclick="routeKeyScreen()"><div><b>Route suggestions</b><small>${S.orsKey?'On · uses your own free key':'Off · optional, needs your own free key — tap for how'}</small></div><span class="chev">›</span></div></div>
+ <div class="sec">Progress</div>${cardioRank()}
+ <div class="list" style="margin-top:var(--s1)"><div class="row" onclick="routeKeyScreen()"><div class="rbody"><b>Route suggestions</b><small>${S.orsKey?'On · uses your own free key':'Off · optional, needs your own free key'}</small></div><span class="chev">›</span></div></div>
  <div class="sec">Steps<small>all time ${stepsAll().toLocaleString()}</small></div><div class="card">${stepStats()}</div>
  <div class="sec">Recent activities</div>${S.runs.slice(-10).reverse().map(r=>`<div class="card cd-act" style="padding:0;overflow:hidden" onclick="push('actdetail',${r.ts})">${actHead(r)}</div>`).join('')||'<div class="empty">No runs or walks yet. Tap Start activity when you head out.</div>'}`};
 // List rows use the static SVG preview; a real (interactive) map only on the single-activity screen.
@@ -341,6 +351,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .cd-routes{display:grid;gap:8px;margin-top:var(--s2)}.cd-route{display:flex;align-items:center;gap:12px;text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:12px;cursor:pointer;color:var(--ink)}
 .cd-route i{width:14px;height:14px;border-radius:50%;flex:none}.cd-route b{display:block;font-size:16px}.cd-route small{color:var(--ink-2);font-size:13px}.cd-route.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
 .cd-plan{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border-radius:14px;padding:10px 14px;margin-bottom:12px;box-shadow:0 1px 2px var(--shadow-c)}.cd-plan b{font-size:18px;font-variant-numeric:tabular-nums}
+.cmap-err{position:absolute;left:12px;right:12px;top:50%;transform:translateY(-50%);z-index:500;background:var(--surface);color:var(--ink);font-size:14px;font-weight:600;text-align:center;padding:12px 14px;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.15);pointer-events:none}
 .cd-off{display:none;background:var(--tile-4);color:var(--warn);font-weight:700;font-size:13px;padding:4px 10px;border-radius:999px}.cd-off.show{display:inline-block}
 .btn[disabled]{opacity:.45;pointer-events:none}
 .smap{position:relative;width:100%;overflow:hidden;background:var(--fill)}.smap-tiles{position:absolute;inset:0}.smap img{position:absolute;max-width:none}.cmap-fb .smap-tiles{filter:grayscale(1) brightness(1.08) contrast(.85)}.smap svg{position:absolute;inset:0;width:100%;height:100%}
@@ -349,8 +360,6 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .st-seg{display:flex;background:var(--fill);border-radius:999px;padding:3px;margin-bottom:8px}.st-seg button{flex:1;border:none;background:none;border-radius:999px;padding:7px 0;font-weight:600;font-size:13px;color:var(--ink-2);cursor:pointer}.st-seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px var(--shadow-c)}
 .st-seg.sm button{padding:5px 0;font-size:12px}
 .st-sum{display:flex;justify-content:space-between;margin:6px 0 4px}.st-sum b{display:block;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}.st-sum small{font-size:12px;color:var(--ink-2)}
-/* Live screen covers everything. #app gets anim-push/anim-up (transform keyframes): a transformed ancestor turns position:fixed into
-   'relative to #app', so the screen was offset/clipped by #app padding and the nav showed through. Drop the transform and padding here. */
 #app:has(>.rl){animation:none!important;transform:none!important;padding:0;min-height:0}
 .rl{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--fill);z-index:15;overscroll-behavior:none;touch-action:manipulation}
 .rl-map{position:relative;flex:1;min-height:0}.rl-map .cmap{border-radius:0;height:100%!important}
@@ -378,9 +387,12 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .cd-toggle b,.cd-state b{display:block;font-size:15px}.cd-toggle small,.cd-state small{color:var(--ink-2);font-size:13px}
 .sw{flex:none;width:52px;height:32px;border-radius:16px;border:none;background:var(--line);position:relative;cursor:pointer;transition:background .2s}.sw i{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px var(--shadow-c);transition:transform .2s}
 .sw.on{background:var(--ok)}.sw.on i{transform:translateX(20px)}
+.card>.afrow:last-child{border-bottom:none}
 .cd-fmts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:var(--s1)}
 .cd-fmts button{text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;cursor:pointer;color:var(--ink)}.cd-fmts b{display:block;font-size:17px}.cd-fmts small{font-size:12px;color:var(--ink-2)}
 .cd-fmts button.on{border-color:var(--ink);background:var(--ink);color:var(--surface)}.cd-fmts button.on small{color:var(--on-accent)}
-.cd-iv{border-radius:16px;padding:14px 16px;color:var(--on-accent);margin-bottom:12px;background:var(--ok)}.cd-iv.run{background:linear-gradient(135deg,var(--accent),var(--warn))}.cd-iv.done{background:var(--ink)}
+.cd-iv{border-radius:16px;padding:14px 16px;color:var(--ink);margin-bottom:12px;background:var(--surface);border-left:6px solid var(--ok)}.cd-iv.run{border-left-color:var(--accent)}.cd-iv.done{border-left-color:var(--ink)}
 .cd-iv-row{display:flex;justify-content:space-between;align-items:baseline}.cd-iv b{font-size:20px;font-weight:900}.cd-iv-row span{font-size:30px;font-weight:900}.cd-iv small{opacity:.9;font-size:13px;display:block}
 </style>`);
+(()=>{const fix=b=>{if(b.getAttribute('role')!=='switch')b.setAttribute('role','switch');const v=String(b.classList.contains('on'));if(b.getAttribute('aria-checked')!==v)b.setAttribute('aria-checked',v);if(!b.getAttribute('aria-label')&&!b.getAttribute('aria-labelledby')){const r=b.closest('.afrow,.cd-toggle,.row'),t=r&&(r.querySelector('b')||r.querySelector('span'));const l=(t?.childNodes[0]?.textContent||t?.textContent||'').trim();if(l)b.setAttribute('aria-label',l)}};
+const scan=()=>document.querySelectorAll('button.sw').forEach(fix);new MutationObserver(scan).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});scan()})();

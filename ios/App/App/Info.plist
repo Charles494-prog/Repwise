@@ -55,6 +55,11 @@
 	<array>
 		<string>armv7</string>
 	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>audio</string>
+	</array>
 	<key>NSMotionUsageDescription</key>
 	<string>RepWise counts your daily steps toward your step goal and cardio.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

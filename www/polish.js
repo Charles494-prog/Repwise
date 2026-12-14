@@ -26,7 +26,7 @@
   :is(button,a,span,b):is([style*="background:var(--ink)"],[style*="background: var(--ink)"]){color:var(--surface)!important}
   :is([style*="background:var(--good)"],[style*="background: var(--good)"]):is([style*="color:var(--on-accent)"],[style*="color: var(--on-accent)"]){color:var(--bg)!important}
   /* the tempo coach card is a dark card in light mode; in dark mode it becomes a tinted surface card */
-  body[data-mode=dark] .coach.t{background:linear-gradient(135deg,color-mix(in srgb,var(--accent-2) 28%,var(--surface)),var(--surface));color:var(--ink-2)}
+  body[data-mode=dark] .coach.t{background:var(--surface);color:var(--ink)}
   body[data-mode=dark] .coach.t b{color:var(--ink)}body[data-mode=dark] .coach.t .ci{background:var(--fill)}
   body[data-mode=dark] .coach.t .tempo span{background:var(--fill);color:var(--ink-2)}
   /* buttons without a colour of their own used the browser default (black) */

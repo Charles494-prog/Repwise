@@ -26,7 +26,7 @@ test('gallery lists all 10 ranks; locked ones are teasers unless the developer p
 });
 
 test('theme switches live: preview a rank, dark/light mode, reduce effects; tokens change on :root', async () => {
-  await p.open({ state: st({ ui: { mode: 'light', devThemes: true } }) });
+  await p.open({ state: st({ ui: { mode: 'light', devThemes: true, rankTheme: true } }) });
   const r = await p.eval(`const css=()=>getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();const a=css(),ra=document.body.dataset.rank;
     S.ui.previewRank='arnold';S.ui.mode='dark';THEME_ON=null;render();const b=css(),rb=document.body.dataset.rank,mb=document.body.dataset.mode,fx=document.body.dataset.fx;
     S.ui.reduceFx=true;THEME_ON=null;render();return {a,b,ra,rb,mb,fx,fx0:document.body.dataset.fx}`);
@@ -36,7 +36,7 @@ test('theme switches live: preview a rank, dark/light mode, reduce effects; toke
 });
 
 test('a saved preview for a rank that no longer exists falls back safely', async () => {
-  await p.open({ state: st({ ui: { previewRank: 'olympian', devThemes: true } }) });
+  await p.open({ state: st({ ui: { previewRank: 'olympian', devThemes: true, rankTheme: true } }) });
   const r = await p.eval(`stack=[];go('discover');return {rank:document.body.dataset.rank,card:!!document.querySelector('.rk-card'),pv:S.ui.previewRank}`);
   assert.equal(r.rank, 'iron'); assert.ok(r.card); assert.equal(r.pv, null);
   assert.deepEqual(p.errors, []);
@@ -44,7 +44,7 @@ test('a saved preview for a rank that no longer exists falls back safely', async
 
 test('rank-up ceremony uses the new rank, is dismissible, and is queued behind other pop-ups', async () => {
   await p.open({ state: st() });
-  const r = await p.eval(`stack=[];go('plan');const S2=RWRankConfig.steps();rankCeremony(S2[9],8);await new Promise(r=>setTimeout(r,300));
+  const r = await p.eval(`stack=[];go('plan');const S2=RWRankConfig.steps();rankCeremony(S2[9],8);for(const e=Date.now()+4000;!document.querySelector('.rk-cer')&&Date.now()<e;)await new Promise(r=>setTimeout(r,20));
     const el=document.querySelector('.rk-cer');const txt=el&&el.innerText;el&&el.querySelector('.btn').click();
     return {txt,gone:!document.querySelector('.rk-cer')}`);
   assert.match(r.txt, /New rank/i); assert.match(r.txt, /Gold III/); assert.ok(r.gone);

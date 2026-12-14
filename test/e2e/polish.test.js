@@ -3,7 +3,7 @@
 // targets, content under the safe areas, low-contrast text and onclick handlers that call undefined functions.
 // Run with POLISH_REPORT=1 to print every finding. Screenshots: POLISH_SHOTS=1 writes docs/polish/*.png.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
-const { launch, baseState, sleep } = require('./harness');
+const { launch, baseState } = require('./harness');
 const td = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const REPORT = !!process.env.POLISH_REPORT, SHOTS = !!process.env.POLISH_SHOTS;
 const SAFE = { top: 47, bottom: 34, left: 0, right: 0 };
@@ -146,6 +146,6 @@ test('screenshots', { skip: !SHOTS }, async () => {
   const shots = [['today', "go('plan')"], ['train', "trainSub='workouts';go('train')"], ['meals', "go('meals')"], ['settings', "push('settings')"]];
   for (const c of [{ w: 320, h: 568, dark: false, font: 1 }, { w: 320, h: 568, dark: true, font: 1 }, { w: 430, h: 932, dark: true, font: 1.3 }]) {
     await setup(c);
-    for (const [n, code] of shots) { await visit(code); await sleep(100); await p.shot(path.join(dir, `${n}-${c.w}-${c.dark ? 'dark' : 'light'}${c.font > 1 ? '-130' : ''}.png`)); }
+    for (const [n, code] of shots) { await visit(code); await p.waitFor(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))); await p.shot(path.join(dir, `${n}-${c.w}-${c.dark ? 'dark' : 'light'}${c.font > 1 ? '-130' : ''}.png`)); }
   }
 });

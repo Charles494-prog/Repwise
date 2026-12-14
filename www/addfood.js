@@ -42,7 +42,7 @@
   .afsec{font-size:var(--fs-label);font-weight:600;color:var(--ink-2);margin:var(--s3) 0 var(--s1)}
   .afhero{text-align:center;margin:var(--s2) 0 var(--s1)}
   .afsticky{position:sticky;top:-1px;background:var(--surface);z-index:2;padding:var(--s1) 0 var(--s2);border-bottom:1px solid var(--line);margin-bottom:var(--s1)}
-  .afbar{position:absolute;left:0;right:0;bottom:0;padding:var(--s2) var(--s2) calc(var(--s2) + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--surface) 30%)}
+  .afbar{position:absolute;left:0;right:0;bottom:0;padding:var(--s2) var(--s2) calc(var(--s2) + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--fill)}
   .aflink{background:none;border:none;color:var(--ink);font-weight:600;font-size:var(--fs-label);padding:10px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
   .afchg{display:inline;padding:0;margin:0;font-size:12px;text-decoration:underline}.afing{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
   .afing .row2{position:relative;z-index:1;display:flex;align-items:center;gap:var(--s2);padding:14px 0;background:var(--surface);transition:transform .2s}
@@ -78,7 +78,7 @@
   .afgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:var(--s1)}
   .affield{display:flex;flex-direction:column;gap:4px;margin-top:var(--s1)}.afgrid .affield{margin-top:0}.affield.full{grid-column:1/-1}
   .affield>span:first-child{font-size:var(--fs-label);font-weight:600;color:var(--ink-2)}
-  .affield .in{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);padding:0 12px;height:48px;cursor:text}
+  .affield .in{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);padding:0 10px;height:48px;cursor:text}
   .affield .in:focus-within{border-color:var(--ink)}.affield.miss .in{border-color:var(--accent);background:var(--accent-soft)}
   .affield .in input{flex:1;min-width:0;border:none!important;background:none!important;font-size:17px;font-weight:600;padding:0!important;margin:0!important;outline:none;box-shadow:none!important;color:var(--ink)}
   .affield .in em{font-style:normal;color:var(--ink-3);font-size:14px;font-weight:600}
@@ -150,8 +150,8 @@
     if (c.ret === 'ing') return afPickIng('my_' + rec.id); afOpenIng('my_' + rec.id); };
   window.afDupIng = id => { const m = S.myIngredients.find(x => x.id === id), c = JSON.parse(JSON.stringify(m)); c.id = newId(); c.name = m.name + ' (copy)'; S.myIngredients.push(c); regIng(c); save(); toast('Duplicated'); afOpenIng('my_' + c.id); };
   window.afDelIng = id => { const m = S.myIngredients.find(x => x.id === id), used = S.myDishes.filter(x => (x.items || []).some(i => i.id === 'my_' + id)).length;
-    if (!confirm(`Delete “${m.name}” from My ingredients?${used ? `\n\nIt's used in ${used} saved meal${used > 1 ? 's' : ''}; those meals will no longer count it.` : ''}\n\nPast logs aren't affected.`)) return;
-    S.myIngredients = S.myIngredients.filter(x => x.id !== id); delete F.ING['my_' + id]; S.favs = S.favs.filter(k => k !== 'ing:my_' + id); save(); toast('Deleted'); AF.q = ''; go('search', 'back'); };
+    afAsk(`Delete “${m.name}”?`, `It's removed from My ingredients.${used ? ` It's used in ${used} saved meal${used > 1 ? 's' : ''}; those meals will no longer count it.` : ''} Past logs aren't affected.`, () => {
+    S.myIngredients = S.myIngredients.filter(x => x.id !== id); delete F.ING['my_' + id]; S.favs = S.favs.filter(k => k !== 'ing:my_' + id); save(); toast('Deleted'); AF.q = ''; go('search', 'back'); }); };
 
   // ---------- plate ----------
   AF.plate ??= [];
@@ -185,6 +185,9 @@
     if (AF.screen === 'search' || AF.screen === 'ing' || AF.screen === 'mealpick') { const i = $('#afq'); i.value = AF.q || ''; afSearch(i.value); if (!AF.plate.length || AF.screen === 'ing') setTimeout(() => i.focus(), 60); }
   }
   const go = (s, dir) => { AF.screen = s; show(dir); };
+  const afAsk = (title, body, onOk) => { const inSheet = $('#sheet').classList.contains('af') && $('#sheet').classList.contains('show');
+    const back = () => { if (!inSheet) return; $('#sheet').classList.add('show', 'af'); $('#sheetbg').classList.add('show'); };
+    askSheet(title, body, 'Delete', () => { back(); onOk(); if (inSheet && $('#sheet [onclick="window.__askOk&&__askOk()"]')) show('back'); }, { onCancel: () => { if (inSheet) { back(); show('back'); } } }); };
   window.afGo = s => go(s);
   const backIc = () => ic('aup').replace('<svg', '<svg style="transform:rotate(-90deg)"');
   const head = (title, back, extra = '') => `<div class="afhead">${back ? `<button class="afback" aria-label="Back" onclick="${back}">${backIc()}</button>` : ''}<span class="t-label">${title}</span>${extra}<button class="afback" aria-label="Close" onclick="closeSheet()">${ic('x')}</button></div>`;
@@ -394,7 +397,7 @@
   window.afSaveMy = () => { const m = myById(AF.editMy), s = builderSnapshot(), name = (AF.name || '').trim(); if (!name) return toast('Give your dish a name');
     Object.assign(m, { name, items: s.items, extra: s.extra, method: s.method, oilType: s.oilType, oilAmt: s.oilAmt }); save(); haptic(); toast('Saved. Past logs stay as they were.'); AF.myId = m.id; go('my', 'back'); };
   window.afDupMy = id => { const m = myById(id), c = JSON.parse(JSON.stringify(m)); c.id = newId(); c.name = m.name + ' (copy)'; S.myDishes.push(c); save(); toast('Duplicated'); AF.myId = c.id; show(); };
-  window.afDelMy = id => { const m = myById(id); const inMeals = S.myMeals.filter(x => x.items.some(i => i.k === 'my' && i.id === id)); if (!confirm(`Delete the dish “${m.name}”?${inMeals.length ? `\n\nIt's also removed from: ${inMeals.map(x => x.name).join(', ')}.` : ''}\n\nPast logs aren't affected.`)) return; inMeals.forEach(x => x.items = x.items.filter(i => !(i.k === 'my' && i.id === id))); S.myDishes = S.myDishes.filter(x => x.id !== id); S.favs = S.favs.filter(k => k !== 'my:' + id); save(); toast('Deleted'); if (AF.screen === 'my') go('search', 'back'); else render(); };
+  window.afDelMy = id => { const m = myById(id); const inMeals = S.myMeals.filter(x => x.items.some(i => i.k === 'my' && i.id === id)); afAsk(`Delete the dish “${m.name}”?`, `${inMeals.length ? `It's used in ${inMeals.length} saved meal${inMeals.length > 1 ? 's' : ''} (${inMeals.map(x => x.name).join(', ')}) and will be removed from ${inMeals.length > 1 ? 'them' : 'it'}. ` : ''}Past logs aren't affected.`, () => { inMeals.forEach(x => x.items = x.items.filter(i => !(i.k === 'my' && i.id === id))); S.myDishes = S.myDishes.filter(x => x.id !== id); S.favs = S.favs.filter(k => k !== 'my:' + id); save(); toast('Deleted'); if (AF.screen === 'my') go('search', 'back'); else render(); }); };
 
   // ---------- plate ----------
   function scrPlate() {
@@ -512,7 +515,7 @@
   const forLog = (its, meal) => its.map(it => ({ ...it, name: it.meta?.kind === 'my' && it.mult !== 1 ? `${it.name} ×${it.mult}` : it.name, meta: { ...it.meta, meal } }));
   window.afLogMeal = () => { const m = mealById(AF.meal.id), its = AF.meal.items; if (!its.length) return; AF.noAsk = true; logItems(forLog(its, m.name), false); };
   window.afMealToPlate = () => { const its = AF.meal.items; AF.plate.push(...its.map(it => ({ ...it }))); haptic(); toast(`On the plate (${AF.plate.length}) — add more, then tap Log`); AF.q = ''; go('search', 'back'); };
-  window.afDelMeal = id => { const m = mealById(id); if (!confirm(`Delete the meal “${m.name}”?\n\nThe dishes and foods in it stay. Past logs aren't affected.`)) return; S.myMeals = S.myMeals.filter(x => x.id !== id); S.favs = S.favs.filter(k => k !== 'meal:' + id); save(); toast('Meal deleted'); AF.q = ''; go('search', 'back'); };
+  window.afDelMeal = id => { const m = mealById(id); afAsk(`Delete the meal “${m.name}”?`, `The dishes and foods in it stay. Past logs aren't affected.`, () => { S.myMeals = S.myMeals.filter(x => x.id !== id); S.favs = S.favs.filter(k => k !== 'meal:' + id); save(); toast('Meal deleted'); AF.q = ''; go('search', 'back'); }); };
 
   // Editor: name + items (catalog dishes, your dishes and foods) with default servings.
   window.afNewMeal = name => { AF.mealDish = null; AF.med = { id: null, name: (name || '').trim(), items: [] }; go('mealed'); };

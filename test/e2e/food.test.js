@@ -1,10 +1,10 @@
 // Add food: custom ingredients (per 100 g or per serving, g or ml, optional micronutrients), used in search, plate and meals.
 const test = require('node:test'), assert = require('node:assert/strict');
-const { launch, baseState, sleep } = require('./harness');
+const { launch, baseState } = require('./harness');
 let p;
 test.before(async () => { p = await launch(); });
 test.after(async () => { await p.close(); });
-const ready = async () => { for (let k = 0; k < 40 && !(await p.eval("return typeof afNewIng==='function'")); k++) await sleep(150); };
+const ready = () => p.waitFor({ js: "typeof afNewIng==='function'" }, 6000);
 
 test('custom ingredient: create per serving with micros; it shows in search as My ingredient and logs the right amount', async () => {
   await p.open({ state: baseState() }); await ready();

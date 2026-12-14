@@ -12,10 +12,13 @@ fastState=function(now=new Date()){const c=RF.classify(now,S.fast.start,RF.eatHo
 const hmTxt=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?`${h} h${r?` ${r} min`:''}`:`${r} min`};
 // A supportive note waits until the meal is logged, then shows once (through the pop-up queue when it exists).
 let FAST_NOTE=null;
-fastOK=function(){if(!S.fast.on||viewDate!==today())return true;const c=fastNow(),w=fastWin();
+let FAST_OK_PASS=false;
+fastOK=function(retry){if(!S.fast.on||viewDate!==today())return true;const c=fastNow(),w=fastWin();
  if(c.inWindow){if(S.fast.lateInsight&&c.late&&S.fast.lateSeen!==today()){S.fast.lateSeen=today();FAST_NOTE={kind:'late',mins:c.minsAfterOpen}}return true}
  const msg=c.side==='before'?`Your eating window opens at ${hh(w.st)} — in ${hmTxt(c.minsUntilOpen)}.`:`Your eating window closed at ${hh(w.en)} — ${hmTxt(c.minsAfterClose)} ago.`;
- if(!confirm(`${msg}\n\nLog this meal anyway? It'll count as eating outside your window.`))return false;
+ if(FAST_OK_PASS)FAST_OK_PASS=false;
+ else if(typeof retry==='function'&&window.askSheet){askSheet('Outside your eating window',`${msg}\n\nIt'll count as eating outside your window.`,'Log anyway',()=>{FAST_OK_PASS=true;retry()},{danger:false,cancel:'Not now'});return false}
+ else{noticeSheet('Outside your eating window',msg);return false}
  S.fastLog.push({ts:Date.now(),out:true,side:c.side});S.fastLog=S.fastLog.filter(x=>x.ts>Date.now()-60*864e5);save();
  const n=RF.weekCount(S.fastLog,Date.now());FAST_NOTE={kind:'out',n,side:c.side};return true};
 function fastNoteHtml(N){const w=fastWin(),sug=RF.suggestStart(S.fastLog,Date.now(),S.fast.start,RF.eatHours(S.fast.proto));

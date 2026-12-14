@@ -75,9 +75,9 @@ function renameEx(a,b){const sw=x=>x===a?b:x;
  for(const k in S.ext||{})for(const st of S.ext[k]||[])if(Array.isArray(st)&&st[0]===a){st[0]=b;if(typeof st[2]==='string')st[2]=st[2].split(a).join(b)}
  delete S.customEx[a];delete EX[a]}
 // Deleting hides it from the pickers and groups; past workouts keep it, so history and PRs stay intact.
-function exDelete(){const n=EXED.orig;if(!confirm(`Delete “${n}”?\n\nIt's removed from the exercise list and your groups. Workouts you already logged keep it in your history.`))return;
+function exDelete(){const n=EXED.orig,ed=EXED;askSheet(`Delete “${n}”?`,`It's removed from the exercise list and your groups. Workouts you already logged keep it in your history.`,'Delete',()=>{
  S.customExDel[n]=S.customEx[n];delete S.customEx[n];for(const g of S.exGroups)g.ex=g.ex.filter(e=>e!==n);
- for(const k of Object.keys(S.subs))if(S.subs[k]===n)delete S.subs[k];save();EXED=null;closeSheet();render();toast(`Deleted ${esc(n)}`)}
+ for(const k of Object.keys(S.subs))if(S.subs[k]===n)delete S.subs[k];save();EXED=null;closeSheet();render();toast(`Deleted ${esc(n)}`)},{onCancel:()=>exEditor(n,ed.ret)})}
 newExSheet=()=>exEditor(null,S.active?'use':'list');
 
 // ================= EXERCISE GROUPS =================
@@ -122,8 +122,8 @@ function grpTog(e,on){GRP.ex=on?[...new Set([...GRP.ex,e])]:GRP.ex.filter(x=>x!=
 function grpSave(){const n=cleanName(GRP.name);if(!n)return toast('Give the group a name');if(!GRP.ex.length)return toast('Add at least one exercise');
  let g=S.exGroups.find(x=>x.id===GRP.id);if(g)Object.assign(g,{name:n,e:GRP.e,ex:[...GRP.ex]});else{g={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:n,e:GRP.e,ex:[...GRP.ex]};S.exGroups.push(g)}
  regGroup(g);save();GRP=null;toast(`🧩 ${esc(n)} saved`);back()}
-function grpDelete(){const g=S.exGroups.find(x=>x.id===GRP.id);if(!g||!confirm(`Delete the group “${g.name}”?\n\nThe exercises themselves stay. Past workouts keep their history.`))return;
- g.deleted=true;save();GRP=null;toast('Group deleted');stack=stack.filter(([v,a])=>!(v==='prog'&&a[0]===GKEY(g))&&v!=='groupedit');render('pop')}
+function grpDelete(){const g=S.exGroups.find(x=>x.id===GRP.id);if(!g)return;askSheet(`Delete the group “${g.name}”?`,'The exercises themselves stay. Past workouts keep their history.','Delete',()=>{
+ g.deleted=true;save();GRP=null;toast('Group deleted');stack=stack.filter(([v,a])=>!(v==='prog'&&a[0]===GKEY(g))&&v!=='groupedit');render('pop')})}
 // When an exercise is created from the group picker, add it to the group being edited.
 const _exSaveG=exSave;exSave=function(){const was=EXED?.ret,n=($('#exn')?.value||'').trim().replace(/\s+/g,' ');_exSaveG();if(was==='group'&&GRP&&S.customEx[n]&&!GRP.ex.includes(n)){GRP.ex.push(n);render()}};
 
@@ -146,13 +146,14 @@ const _plyG=V.player;V.player=()=>{let h=_plyG();const a=S.active;if(!a)return h
 // ================= LIBRARY PAGE: My exercises & groups =================
 V.mylib=()=>{const mine=Object.keys(S.customEx).sort(),G=liveGroups();
  const tsum=e=>{const t=exTargets(e);return t.filter(x=>x.r==='p').map(x=>targetLabel(x.m)).join(', ')+(t.some(x=>x.r==='s')?` · 2°: ${t.filter(x=>x.r==='s').map(x=>targetLabel(x.m)).join(', ')}`:'')};
- return`<div class="top">${backBtn()}<h1 style="font-size:22px;flex:1;margin-left:var(--s1)">My exercises & groups</h1><span></span></div>
+ return`<div class="top">${backBtn()}<h1 style="font-size:22px;flex:1;margin-left:var(--s1)">Exercises & groups</h1><span></span></div>
  <div class="sec">Groups <small onclick="GRP=null;push('groupedit',null)" style="cursor:pointer;color:var(--accent)">+ New</small></div>
  ${G.length?`<div class="list">${G.map(g=>`<div class="row" onclick="push('prog','${GKEY(g)}')"><span style="font-size:24px">${g.e||'🧩'}</span><div class="rbody"><b>${escT(g.name)}</b><small>${g.ex.length} exercise${g.ex.length>1?'s':''} · ${esc(PROGS[GKEY(g)].sub)}</small></div><span class="chev">›</span></div>`).join('')}</div>`
   :`<div class="empty">Group exercises you do together, like “Home Arms Day”. Start a group as a workout, or swap it in for today's session.</div>`}
- <div class="sec">My exercises <small onclick="exEditor(null,'list')" style="cursor:pointer;color:var(--accent)">+ New</small></div>
+ <div class="sec">My exercises</div>
  ${mine.length?`<div class="list">${mine.map(e=>`<div class="row" data-e="${esc(e)}" onclick="exEditor(this.dataset.e,'list')"><span style="font-size:24px">${EX[e][2]}</span><div class="rbody"><b>${escT(e)}</b><small>${esc(tsum(e))}</small></div><span class="chev">›</span></div>`).join('')}</div>`
-  :`<div class="empty">Create exercises that aren't in the list and choose exactly which muscles they train.</div>`}<div style="height:var(--s4)"></div>`};
+  :`<div class="empty">Create exercises that aren't in the list and choose exactly which muscles they train.</div>`}<div style="height:96px"></div>
+ <div class="sticky"><button class="btn" onclick="exEditor(null,'list')">＋ New exercise</button></div>`};
 const _wkG=V.workouts;V.workouts=()=>{const h=_wkG(),G=liveGroups(),k='<div class="sec">History</div>';
  const card=`<div class="sec">My groups <small onclick="push('mylib')" style="cursor:pointer;color:var(--accent)">Manage</small></div><div class="list">${G.map(g=>`<div class="row" onclick="push('prog','${GKEY(g)}')"><div class="tile" style="background:var(--tile-7)">${g.e||'🧩'}</div><div class="rbody"><b>${escT(g.name)}</b><small>${g.ex.length} exercises · ${esc(PROGS[GKEY(g)].sub)}</small></div><span class="chev">›</span></div>`).join('')}
   <div class="row" onclick="push('mylib')"><div class="tile" style="background:var(--tile-6)">➕</div><div class="rbody"><b>${G.length?'Exercises & groups':'Create a group or exercise'}</b><small>${Object.keys(S.customEx).length} custom exercise${Object.keys(S.customEx).length===1?'':'s'} · ${G.length} group${G.length===1?'':'s'}</small></div><span class="chev">›</span></div></div>`;

@@ -24,9 +24,9 @@ function updDeficit(){const d=+$('#dfr').value,i=deficitInfo(d);$('#dfv').textCo
  <div class="tip" style="border-left:4px solid ${i.color}"><b style="color:${i.color}">🤖 ${i.lvl}</b><br>${i.tip}<br><small class="muted">📚 ${i.src}</small></div>
  ${i.kcal<i.floor?`<div class="tip" style="background:var(--accent-soft)">⚠️ ${i.kcal} kcal is below the common minimum of ${i.floor} kcal/day — hard to get enough vitamins, minerals and protein.</div>`:''}
  ${i.pct>1?`<div class="tip" style="background:var(--accent-soft)">⚠️ That's ${i.pct.toFixed(1)}% of your bodyweight per week — above the 0.5–1% range shown to protect muscle.</div>`:''}`}
-function saveDeficit(){const d=+$('#dfr').value,i=deficitInfo(d);
- if(i.risky&&!confirm(`Are you sure? A ${d} kcal deficit (${i.kcal} kcal/day) is ${i.lvl.toLowerCase()}.\n\nWhat it does to your body:\n• Faster muscle loss (more of the weight lost is muscle, not fat)\n• Metabolism slows and hunger hormones rise\n• Low energy, poor sleep & weaker workouts\n• Risk of nutrient gaps, hormone disruption and gallstones\n• Higher chance of rebound weight gain\n\nYou can still choose it — press OK to continue.`))return;
- S.profile.deficit=d;save();closeSheet();render();toast(`🔥 Deficit set to ${d} kcal`)}
+function saveDeficit(v){const d=v!=null?+v:+$('#dfr').value,i=deficitInfo(d);
+ if(i.risky&&!saveDeficit.ok){askSheet(`A ${d} kcal deficit is ${i.lvl.toLowerCase()}`,`That's ${i.kcal} kcal a day. What it does to your body:\n• Faster muscle loss (more of the weight lost is muscle, not fat)\n• Metabolism slows and hunger hormones rise\n• Low energy, poor sleep & weaker workouts\n• Risk of nutrient gaps, hormone disruption and gallstones\n• Higher chance of rebound weight gain\n\nYou can still choose it.`,'Use this deficit',()=>{saveDeficit.ok=true;saveDeficit(d)});return}
+ saveDeficit.ok=false;S.profile.deficit=d;save();closeSheet();render();toast(`🔥 Deficit set to ${d} kcal`)}
 
 // ================= SCIENCE FOODS =================
 // [name, emoji, kcal, protein, why, [[nutrient, what it does], ...], source]
@@ -48,9 +48,9 @@ const SFOODS=[
  ['Cottage cheese (1/2 cup)','🧀',90,12,'Cheap slow protein, low calorie.',[['Casein','Slow-digesting protein for overnight muscle repair.'],['Calcium','Bones and muscles.'],['Phosphorus','Bones and energy (ATP).']],'Res et al., 2012, Med Sci Sports Exerc'],
 ];
 V.foodsci=()=>`<div class="top">${backBtn()}<h1>Smart foods</h1><span></span></div><p class="muted" style="margin-bottom:12px">Science-backed picks — what they give you and what each nutrient does for your body.</p>
- <div class="stagger">${SFOODS.map(([n,e,k,p,why,nut,src],i)=>`<div class="card"><div class="flex"><span style="font-size:36px;flex:none">${e}</span><div style="flex:1"><b style="font-size:17px">${n}</b><br><small class="muted">${k} kcal · ${p} g protein</small></div><button class="btn sm" onclick="logSFood(${i})">+ Log</button></div>
+ <div class="stagger">${SFOODS.map(([n,e,k,p,why,nut,src],i)=>`<div class="card"><div class="flex"><span style="font-size:36px;flex:none">${e}</span><div style="flex:1"><b style="font-size:17px">${n}</b><br><small class="muted">${k} kcal · ${p} g protein</small></div><button class="btn sm sec2" style="flex:none" onclick="logSFood(${i})">+ Log</button></div>
  <p style="font-size:14px;margin:8px 0;font-weight:700">${why}</p>${nut.map(([a,b])=>`<div class="tip" style="margin:6px 0"><b>${a}</b> — ${b}</div>`).join('')}<small class="muted">📚 ${src}</small></div>`).join('')}</div>`;
-function logSFood(i){const f=SFOODS[i];if(!fastOK())return;(S.food[viewDate]??=[]).push([f[0],f[2],f[3]]);save();toast(`${f[1]} ${f[0]} logged`);xpFly(`+${f[2]} kcal`)}
+function logSFood(i){const f=SFOODS[i];if(!fastOK(()=>logSFood(i)))return;(S.food[viewDate]??=[]).push([f[0],f[2],f[3]]);save();toast(`${f[1]} ${f[0]} logged`);xpFly(`+${f[2]} kcal`)}
 
 // ================= INTERMITTENT FASTING =================
 // [id, fastHours, label, who it suits, benefits]
@@ -78,12 +78,12 @@ function fastState(now=new Date()){const {eat,st}=fastWin(),hr=now.getHours()+no
 const hh=h=>{const H=Math.floor(h)%24,M=Math.round((h%1)*60);return new Date(2000,0,1,H,M).toLocaleTimeString([],{hour:'numeric',minute:M?'2-digit':undefined})};
 const dur=h=>`${Math.floor(h)}h ${String(Math.round((h%1)*60)).padStart(2,'0')}m`;
 function fastOK(){if(!S.fast.on||viewDate!==today())return true;const s=fastState();if(s.open)return true;
- return confirm(`⏳ You're fasting right now (${S.fast.proto}). Your eating window opens in ${dur(s.left)} at ${hh(fastWin().st)}.\n\nLog this food anyway?`)}
+ noticeSheet('You are fasting',`Your eating window opens in ${dur(s.left)} at ${hh(fastWin().st)}.`);return false}
 function fastCard(){if(!S.fast.on)return'';const s=fastState(),w=fastWin(),p=s.open?1-s.left/w.eat:1-s.left/w.h;
- return`<div class="card" onclick="push('fasting')" style="cursor:pointer;background:${s.open?'linear-gradient(135deg,var(--tile-3),color-mix(in srgb,var(--ok) 14%,var(--surface)))':'linear-gradient(135deg,var(--tile-5),color-mix(in srgb,var(--accent-2) 14%,var(--surface)))'}"><div class="flex"><span style="font-size:34px;flex:none">${s.open?'🍽️':'⏳'}</span><div style="flex:1"><b>${s.open?'Eating window open':'Fasting'} · ${S.fast.proto}</b><br><small class="muted">${s.open?`Closes in ${dur(s.left)} (${hh(w.en)})`:`You can eat in ${dur(s.left)} (${hh(w.st)})`}</small><div class="prog"><i style="width:${Math.min(100,p*100)}%;background:${s.open?'var(--ok)':'var(--accent-2)'}"></i></div></div></div></div>`}
+ return`<div class="card" onclick="push('fasting')" style="cursor:pointer;background:var(--surface)"><div class="flex"><span style="font-size:34px;flex:none">${s.open?'🍽️':'⏳'}</span><div style="flex:1"><b>${s.open?'Eating window open':'Fasting'} · ${S.fast.proto}</b><br><small class="muted">${s.open?`Closes in ${dur(s.left)} (${hh(w.en)})`:`You can eat in ${dur(s.left)} (${hh(w.st)})`}</small><div class="prog"><i style="width:${Math.min(100,p*100)}%;background:${s.open?'var(--ok)':'var(--accent-2)'}"></i></div></div></div></div>`}
 V.fasting=()=>{const F=S.fast,w=fastWin();return`<div class="top">${backBtn()}<h1>Fasting</h1><span></span></div>
  ${fastCard()}
- <div class="card flex"><div style="flex:1"><b>Intermittent fasting mode</b><br><small class="muted">Reminders when your window opens & closes</small></div><button class="btn sm ${F.on?'':'sec2'}" onclick="togFast()">${F.on?'ON':'OFF'}</button></div>
+ <div class="card flex"><div style="flex:1"><b>Intermittent fasting mode</b><br><small class="muted">Reminders when your window opens & closes</small></div><button class="btn sm sec2" style="flex:none${F.on?';color:var(--good)':''}" onclick="togFast()">${F.on?'On':'Off'}</button></div>
  <div class="sec">⏱️ Choose your protocol (fast : eat)</div>
  ${FASTS.map(([id,h,lbl,d])=>`<div class="opt ${F.proto===id?'on':''}" onclick="S.fast.proto='${id}';save();schedFast();render()"><span class="e" style="font-size:16px;font-weight:900;min-width:52px">${id}</span><div><b>${lbl}</b><small>${h} h fasting · ${24-h} h eating · ${d}</small></div></div>`).join('')}
  <div class="sec">🍽️ Eating window starts at</div><div class="card"><select onchange="S.fast.start=+this.value;save();schedFast();render()">${Array.from({length:24},(_,i)=>`<option value="${i}" ${i===F.start?'selected':''}>${hh(i)}</option>`).join('')}</select>
@@ -223,15 +223,16 @@ function bestFor(e){const fam=equivs(e);if(!fam.length)return e;const ok=fam.fil
  return avail(tierOf(e))?e:ok[0][0]}
 function planList(k){const P=PROGS[k],out=[];P.ex.forEach(e=>{const s=S.subs[e]&&EX[S.subs[e]]?S.subs[e]:e;let x=k==='home'?s:bestFor(s);
  if(out.includes(x))x=equivs(s).map(y=>y[0]).find(y=>avail(tierOf(y))&&!out.includes(y));if(x)out.push(x)});return out}
-function equipBar(){return`<div class="flex" style="gap:6px;margin:10px 0">${Object.entries(EQUIPS).map(([k,[e,l]])=>`<button class="btn sm ${S.equip===k?'':'sec2'}" style="flex:1;padding:8px 4px;font-size:12px" onclick="S.equip='${k}';save();render()">${e} ${l}</button>`).join('')}</div>
- <div class="flex" style="gap:6px"><button class="btn sm ${S.bar?'':'sec2'}" style="flex:1;font-size:12px" onclick="S.bar=!S.bar;save();render()">🧗 I have a pull-up bar ${S.bar?'✓':''}</button><button class="btn sm ${S.rotEq?'':'sec2'}" style="flex:1;font-size:12px" onclick="S.rotEq=!S.rotEq;save();render();toast(S.rotEq?'🔄 Exercises rotate to an equivalent each day':'Rotation off')">🔄 Rotate equivalents ${S.rotEq?'✓':''}</button></div>`}
+function equipBar(){return`<div class="chips" style="margin:var(--s1) 0">${Object.entries(EQUIPS).map(([k,[e,l]])=>`<button class="${S.equip===k?'on':''}" onclick="S.equip='${k}';save();render()">${e} ${l}</button>`).join('')}</div>
+ <div class="chips"><button class="${S.bar?'on':''}" onclick="S.bar=!S.bar;save();render()">🧗 I have a pull-up bar ${S.bar?'✓':''}</button><button class="${S.rotEq?'on':''}" onclick="S.rotEq=!S.rotEq;save();render();toast(S.rotEq?'🔄 Exercises rotate to an equivalent each day':'Rotation off')">🔄 Rotate equivalents ${S.rotEq?'✓':''}</button></div>`}
 V.prog=k=>{const P=PROGS[k],L=P.ex.length?planList(k):[];
  return`<div class="top">${backBtn()}<span></span><span></span></div>
  <div class="card" style="background:${P.bg};text-align:center;box-shadow:none"><div style="font-size:70px;animation:bounce .5s">${P.e}</div><h1 style="font-size:26px">${P.name}</h1><p class="muted">${P.sub}</p></div>
  ${k!=='home'&&k!=='free'?`<div class="sec">Where are you training?</div>${equipBar()}`:''}
  ${L.length?`<div class="list stagger" style="margin-top:12px">${L.map((e,i)=>{const s=sugg(e),b=bestSet(e),o=P.ex[i],t=tierOf(e);return`<div class="row" onclick="altSheet(this.dataset.e,null)" data-e="${esc(e)}"><div class="tile" style="background:${PASTEL[i%8]};width:48px;height:48px;font-size:24px">${EX[e][2]}</div><div class="rbody"><b>${escT(e)}</b><small>${t?TIER[t][0]+' ':''}${e!==o?`replaces ${esc(o)} · `:''}${b?`Best ${b.w}kg × ${b.r} · Target ${s.w}kg × ${s.r}`:'3–4 sets · 8–12 reps'}${typeof restLbl==='function'?` · rest ${restLbl(e)}`:''}</small></div><span class="chev">⇄</span></div>`}).join('')}</div>`:'<p class="muted" style="text-align:center">Add any exercise once you start.</p>'}
  <div class="sticky"><button class="btn" onclick="startW('${k}')">${S.active?'Restart with this workout':'Start Workout'}</button></div>`};
-function startW(k){if(S.active&&S.active.sets.length&&!confirm('Discard current workout?'))return;const P=PROGS[k];
+window.SWP={};
+function startW(k){if(S.active&&S.active.sets.length&&!SWP.discard){askSheet('Discard current workout?','The sets you logged in it will be lost.','Discard',()=>{SWP.discard=true;startW(k)},{onCancel:()=>{SWP={}}});return}SWP={};const P=PROGS[k];
  S.active={ts:Date.now(),prog:k,list:P.ex.length?planList(k):['Push-up'],idx:0,sets:[],xp:0,prs:0,ups:[],qs:[]};save();stack=[];push('player')}
 // Alternatives sheet: equivalents grouped by equipment tier (machine → dumbbell → home), plus easier versions.
 function altSheet(ex,inW=true){const fam=equivs(ex),ez=(EASIER[ex]||[]).filter(([e])=>EX[e]),act=inW&&S.active;
@@ -255,7 +256,7 @@ function gpsFix(p){if(!RUN||RUN.paused)return;const c=[p.coords.latitude,p.coord
  if(acc>35){if(!RUN.pts.length){RUN.pts.push(c);RUN.gap=true}if(stack.at(-1)?.[0]==='runlive')render();return}
  const l=RUN.pts.at(-1);if(l&&!RUN.gap){const d=hav(l,c);if(d<3)return;RUN.dist+=d;RUN.d[RUN.mode]+=d}RUN.gap=false;RUN.pts.push(c);if(stack.at(-1)?.[0]==='runlive')render()}
 function gpsErr(e){if(!RUN)return;if(e.code===1){if(!RUN.denied)toast('📡 Location is off for RepWise — allow it in phone Settings → Apps → RepWise → Permissions');RUN.denied=true}}
-function gpsWatch(){if(RUN.watch!=null)navigator.geolocation.clearWatch(RUN.watch);RUN.watch=navigator.geolocation.watchPosition(gpsFix,gpsErr,{enableHighAccuracy:true,maximumAge:3000})}
+function gpsWatch(){if(RUN.watch!=null)navigator.geolocation.clearWatch(RUN.watch);RUN.watch=navigator.geolocation.watchPosition(gpsFix,gpsErr,{enableHighAccuracy:true,maximumAge:0})}
 function startRun(type='run'){if(!navigator.geolocation)return toast('GPS not available');
  RUN={type,mode:type,ts:Date.now(),pts:[],dist:0,steps:0,paused:false,el:0,lastTick:Date.now(),lastFix:Date.now(),d:{run:0,walk:0},t:{run:0,walk:0},segs:[]};
  if(!pedo.on)startPedo();
@@ -269,11 +270,11 @@ V.runlive=()=>{const R=RUN;if(!R)return V.run();const b=(m,e,l,c)=>`<button clas
  <div class="card" style="margin-top:14px;text-align:center"><div class="muted">Distance</div><div class="big" style="font-size:58px">${(R.dist/1000).toFixed(2)}</div><div class="muted">km</div>
  <div class="runstats"><div><b id="rtime">${fmtT(R.el)}</b><small>TIME</small></div><div><b>${pace(R.el,R.dist)}</b><small>PACE /KM</small></div><div><b>${actKcal(R)}</b><small>KCAL</small></div></div>
  <div class="runstats" style="margin:0"><div><b style="font-size:18px">${(R.d.run/1000).toFixed(2)}</b><small>🏃 RUN KM</small></div><div><b style="font-size:18px">${(R.d.walk/1000).toFixed(2)}</b><small>🚶 WALK KM</small></div><div><b style="font-size:18px">${R.steps}</b><small>STEPS</small></div></div></div>
- <div class="flex" style="gap:8px">${b('run','🏃','Run')}${b('walk','🚶','Walk','background:linear-gradient(135deg,var(--ok),var(--accent-2))')}${b('pause',R.paused?'▶':'⏸',R.paused?'Resume':'Pause')}</div>
- <button class="btn" style="margin-top:10px;background:var(--ink)" onclick="stopRun()">■ Finish</button>
+ <div class="flex" style="gap:8px">${b('run','🏃','Run')}${b('walk','🚶','Walk','background:var(--ok)')}${b('pause',R.paused?'▶':'⏸',R.paused?'Resume':'Pause')}</div>
+ <button class="btn" style="margin-top:var(--s2)" onclick="stopRun()">■ Finish</button>
  <p class="muted" style="text-align:center;margin-top:10px">Tired? Tap Walk. Ready again? Tap Run. Stopped? Pause. Keep the app open while tracking.</p>`};
 function stopRun(){const R=RUN;navigator.geolocation.clearWatch(R.watch);clearInterval(R.timer);RUN=null;
- if(R.dist<20&&!confirm('Very short activity. Save anyway?')){go('run');return}
+ if(R.dist<20&&!stopRun.ok){RUN=R;askSheet('Very short activity','Less than 20 m was recorded. Save it anyway?','Save',()=>{stopRun.ok=true;stopRun()},{danger:false,cancel:'Discard',onCancel:()=>{RUN=null;go('run')}});return}stopRun.ok=false;
  const type=R.d.run>20&&R.d.walk>20?'mix':R.d.run>=R.d.walk?'run':'walk',kcal=actKcal(R);
  const r={type,ts:R.ts,pts:R.pts,dist:Math.round(R.dist),time:Math.round(R.el),steps:R.steps,d:{run:Math.round(R.d.run),walk:Math.round(R.d.walk)},t:{run:Math.round(R.t.run),walk:Math.round(R.t.walk)},kcal};S.runs.push(r);
  S.burn??={};S.burn[today()]=(S.burn[today()]||0)+kcal;
@@ -322,11 +323,11 @@ const FAST_HRS=[
 ];
 function fastTimeline(){const w=fastWin(),st=fastState(),cur=S.fast.on&&!st.open?w.h-st.left:-1,g=w.h;
  return`<div style="display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 12px;margin:0 -2px" id="ftl">${FAST_HRS.map(([h,e,t,d],i)=>{const nx=(FAST_HRS[i+1]||[999])[0],now=cur>=h&&cur<nx,goal=h<=g&&g<nx,past=cur>=nx;
-  return`<div style="flex:0 0 72%;scroll-snap-align:start;background:${now?'linear-gradient(135deg,var(--tile-5),color-mix(in srgb,var(--accent-2) 14%,var(--surface)))':'var(--surface)'};border:2px solid ${now?'var(--accent-2)':goal?'var(--ok)':'transparent'};border-radius:18px;padding:14px;box-shadow:0 2px 12px var(--shadow-c);opacity:${past?.6:1}" ${now?'data-now':''}>
+  return`<div style="flex:0 0 72%;scroll-snap-align:start;background:var(--surface);border:2px solid ${now?'var(--accent-2)':goal?'var(--ok)':'transparent'};border-radius:18px;padding:14px;box-shadow:0 2px 12px var(--shadow-c);opacity:${past?.6:1}" ${now?'data-now':''}>
   <div class="flex" style="justify-content:space-between"><b style="font-size:26px;font-weight:900;color:${h>=48?'var(--accent)':'var(--accent-2)'}">${h}h${h>=48?'+':''}</b><span style="font-size:30px">${e}</span></div>
   <b>${t}</b>${now?' <span class="badge" style="background:var(--accent-2);color:var(--on-accent)">YOU ARE HERE</span>':''}${goal?` <span class="badge" style="background:var(--ok);color:var(--on-accent)">YOUR ${S.fast.proto} GOAL</span>`:''}
   <p style="font-size:13px;line-height:1.45;margin-top:6px">${d}</p></div>`}).join('')}</div>
- <div style="height:6px;background:var(--fill);border-radius:3px;position:relative;margin:-4px 4px 4px"><i style="position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,var(--accent-2),var(--ok));width:${Math.min(100,Math.max(0,cur)/48*100)}%"></i></div>
+ <div style="height:6px;background:var(--fill);border-radius:3px;position:relative;margin:-4px 4px 4px"><i style="position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--ok);width:${Math.min(100,Math.max(0,cur)/48*100)}%"></i></div>
  <p class="muted" style="font-size:12px">← Swipe through the hours → ${cur>=0?`You're <b>${dur(cur)}</b> into your fast.`:''} Timings are approximate and vary person to person. 📚 Anton et al., 2018, Obesity; de Cabo & Mattson, 2019, NEJM; Ho et al., 1988, J Clin Invest (GH)</p>`}
 
 window.afterRender=()=>{const n=document.querySelector('#ftl [data-now]');if(n)n.parentNode.scrollLeft=n.offsetLeft-n.parentNode.offsetLeft-8};

@@ -165,7 +165,7 @@ test('missed workouts: the Today card shows the cost; phone reminders the evenin
 test('missed workouts: a loss only empties the rank to 0 XP (with a warning); missing again at 0 demotes; Leg Day only hits legs', async () => {
   await p.open({ state: baseState({ startDate: '2020-01-01' }) });
   const r = await p.eval(`let x=4000;while(rankOf(x).cur!==0)x++;for(const m of MUSCLES)S.xp[m]=x+5;S.rankSeenM=rankSnap();S.rankSeen=orank().i;S.rankQ=[];S.workouts=[];S.missed={};
-    const ago=k=>iso(Date.now()-k*864e5),wait=()=>new Promise(r=>setTimeout(r,1300)),before=rankOf(S.xp.Quads).idx,chest=S.xp.Chest;
+    const ago=k=>iso(Date.now()-k*864e5),wait=async()=>{for(const e=Date.now()+4000;!document.querySelector('.lq')&&Date.now()<e;)await new Promise(r=>setTimeout(r,20))},before=rankOf(S.xp.Quads).idx,chest=S.xp.Chest;
     S.missed[ago(9)]={prog:'legs',due:ago(7),st:'open'};missedScan();await wait();
     const pop1=document.querySelector('.lq')?.innerText||'',r1=rankOf(S.xp.Quads),q1=!!S.lossQ;document.querySelector('.lq .lq-later').click();
     S.missed[ago(5)]={prog:'legs',due:ago(3),st:'open'};missedScan();await wait();

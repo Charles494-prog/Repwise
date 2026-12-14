@@ -1,6 +1,7 @@
 // Regression tests for bugs found in the QA pass. Run: npm run test:e2e
 const test = require('node:test'), assert = require('node:assert/strict');
 const { launch, baseState } = require('./harness');
+const until = (c, ms = 4000) => `await (async()=>{const __e=Date.now()+${ms};while(!(${c})){if(Date.now()>__e)throw new Error(${JSON.stringify('waitFor timed out: ' + c)});await new Promise(r=>setTimeout(r,25))}})();`;
 const td = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const NAMES = ["Lola's adobo", '"Big" breakfast', '<b id="xss">test</b>', 'Tom & Jerry', '🍗 chicken', 'x'.repeat(120)];
 let p;
@@ -69,8 +70,8 @@ test('dates: app left open past midnight moves "today" forward instead of loggin
 
 test('emoji replacer: user-entered emoji stay as typed; app emoji still become icons', async () => {
   await p.open({ state: baseState({ food: { [td()]: [['🍗 chicken', 300, 30]] }, myMeals: [{ id: 'm1', name: '🥗 salad 1️⃣', items: [{ id: 'lettuce', g: 100 }] }] }) });
-  const r = await p.eval(`go('meals');await new Promise(r=>setTimeout(r,200));const row=[...document.querySelectorAll('.plist .li b')].find(b=>b.textContent.includes('chicken'));
-    foodSheet();await new Promise(r=>setTimeout(r,200));const my=[...document.querySelectorAll('.afli b')].find(b=>b.textContent.includes('salad'));
+  const r = await p.eval(`go('meals');${until(`[...document.querySelectorAll('.ml-row .ml-txt b')].some(b=>b.textContent.includes('chicken'))`)}const row=[...document.querySelectorAll('.ml-row .ml-txt b')].find(b=>b.textContent.includes('chicken'));
+    foodSheet();${until(`[...document.querySelectorAll('.afli b')].some(b=>b.textContent.includes('salad'))`)}const my=[...document.querySelectorAll('.afli b')].find(b=>b.textContent.includes('salad'));
     return {food:row.textContent.replace(/\\u2060/g,''),foodSvg:!!row.querySelector('svg'),my:my.textContent.replace(/\\u2060/g,'').trim(),appIcons:document.querySelectorAll('#app svg.ic').length}`);
   assert.equal(r.food, '🍗 chicken'); assert.equal(r.foodSvg, false); assert.ok(r.my.startsWith('🥗 salad 1️⃣'), r.my); assert.ok(r.appIcons > 0);
 });
@@ -96,7 +97,7 @@ const LN_MOCK = `window.__ln={pending:new Map(),listeners:{}};window.Capacitor={
   schedule:async({notifications})=>{await new Promise(r=>setTimeout(r,5));notifications.forEach(n=>__ln.pending.set(n.id,n))},addListener:(ev,fn)=>{__ln.listeners[ev]=fn;return {remove(){}}}}}};`;
 test('notifications: no duplicates after many concurrent re-schedules; deep links open the right screen', async () => {
   await p.open({ state: baseState({ notif: { water: true, food: true, workout: true, fast: true, weigh: true }, fast: { on: true, proto: '16:8', start: 12 } }), inject: LN_MOCK });
-  const r = await p.eval(`await new Promise(r=>setTimeout(r,800));const base=__ln.pending.size;await Promise.all(Array.from({length:10},()=>schedNotifs()));S.fast.reset=Date.now();await Promise.all([schedNotifs(),schedNotifs()]);
+  const r = await p.eval(`${until('__ln.pending.size>0')}const base=__ln.pending.size;await Promise.all(Array.from({length:10},()=>schedNotifs()));S.fast.reset=Date.now();await Promise.all([schedNotifs(),schedNotifs()]);
     const v=[...__ln.pending.values()],keys=v.map(n=>n.title+'|'+new Date(n.schedule.at).getTime());const L=__ln.listeners.localNotificationActionPerformed,links={};
     for(const g of ['meals','plan','workouts','run','fasting']){stack=[];L({notification:{extra:{go:g}}});links[g]=stack.length?stack.at(-1)[0]:tab==='train'?'train:'+trainSub:tab}return {base,ids:v.length,unique:new Set(v.map(n=>n.id)).size,dup:keys.length-new Set(keys).size,links}`);
   assert.ok(r.base > 0); assert.equal(r.ids, r.unique); assert.equal(r.dup, 0);

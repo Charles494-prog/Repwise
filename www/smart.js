@@ -48,8 +48,8 @@ let cardioToday=(d=today())=>S.week&&d>=S.week.mon&&S.week.cardio.includes(DOW(d
 const _startW=startW;
 startW=function(k){const W=ensureWeek(),inSplit=W.queue.includes(k),p=dayPlan();
  if(inSplit&&weekDone())return toast(`✅ All ${W.n} sessions done this week. Recovery is when muscle grows — try a walk, or a Free/Home workout.`);
- if(inSplit&&S.workouts.some(w=>iso(w.ts)===today()&&W.queue.includes(w.prog))&&!confirm('You already trained today. Two hard sessions in one day slows recovery. Start anyway?'))return;
- if(inSplit&&p.type==='rest'&&!confirm('😴 Today is a planned rest day.\n\nMuscles repair and grow between sessions — protein synthesis stays raised for ~24–48 h after training.\n\nTrain anyway? (It will count as your next session.)'))return;
+ if(inSplit&&S.workouts.some(w=>iso(w.ts)===today()&&W.queue.includes(w.prog))&&!SWP.twice){askSheet('You already trained today','Two hard sessions in one day slows recovery.','Start anyway',()=>{SWP.twice=true;startW(k)},{danger:false,onCancel:()=>{SWP={}}});return}
+ if(inSplit&&p.type==='rest'&&!SWP.rest){askSheet('Today is a rest day','Muscles repair and grow between sessions — protein synthesis stays raised for ~24–48 h after training.\n\nIf you train, it counts as your next session.','Train anyway',()=>{SWP.rest=true;startW(k)},{danger:false,onCancel:()=>{SWP={}}});return}
  _startW(k);if(S.active){S.active.planned=S.active.list.length;save()}};
 
 // ================= VOLUME WARNINGS =================
@@ -57,8 +57,8 @@ startW=function(k){const W=ensureWeek(),inSplit=W.queue.includes(k),p=dayPlan();
 // productive range. Extra exercises mostly add fatigue. (Schoenfeld et al., 2017, J Sports Sci; Pelland et al., 2024)
 const _useEx=useEx;
 useEx=function(e){const a=S.active;if(a&&!window._swap){const n=a.list.length;
- if(n>=Math.max(6,a.planned||0)&&!confirm(`You're adding exercise #${n+1}${a.planned?` (your plan had ${a.planned})`:''}.\n\n🔬 What science says:\n• Muscle growth per session levels off after ~6–10 hard sets per muscle — more mostly adds fatigue\n• ~10–20 hard sets per muscle per WEEK is the productive range\n• Long sessions (60–90+ min) raise injury risk as form breaks down\n• Extra volume today can hurt your next session's performance\n\nAdd it anyway?`))return closeSheet()}
- _useEx(e)};
+ if(n>=Math.max(6,a.planned||0)&&!useEx.ok){closeSheet();return setTimeout(()=>askSheet(`Add exercise #${n+1}?`,`${a.planned?`Your plan had ${a.planned}. `:''}What science says:\n• Muscle growth per session levels off after ~6–10 hard sets per muscle — more mostly adds fatigue\n• ~10–20 hard sets per muscle per WEEK is the productive range\n• Long sessions (60–90+ min) raise injury risk as form breaks down\n• Extra volume today can hurt your next session's performance`,'Add it anyway',()=>{useEx.ok=true;useEx(e)},{danger:false}),300)}}
+ useEx.ok=false;_useEx(e)};
 const _addSet=addSet;
 addSet=function(){_addSet();const a=S.active;if(!a||!a.sets.length)return;const ex=a.sets.at(-1).ex;a.warned??={};
  for(const m of EX[ex][0]){const n=a.sets.filter(s=>EX[s.ex]&&EX[s.ex][0].includes(m)).length;
@@ -70,8 +70,8 @@ V.splits=()=>{const W=ensureWeek(),dc=doneCount(),locked=dc>0,[lo,hi,def]=FREQ[S
  <div class="card"><b>This week: ${SPLITS[W.split].name}</b><br><small class="muted">${dc}/${W.n} sessions done${S.nextSplit?` · next week: <b>${SPLITS[S.nextSplit].name}</b>`:''}</small>
  <p class="t-caption" style="margin-top:8px">Your workout style sets the weekly schedule. To train something else just for today, use <b>Change today's workout</b> on the Train tab.${locked||DOW(Date.now())?' Changing style mid-week? You choose whether it starts now or next Monday.':''}</p></div>
  ${Object.entries(SPLITS).map(([k,sp])=>{const on=(S.nextSplit||S.split)===k;return`<div class="opt ${on?'on':''}" onclick="pickSplit('${k}')"><span class="e">${PROGS[sp.days[0]].e}</span><div><b>${sp.name}</b><small>${sp.d}<br>${sp.days.map(d=>PROGS[d].name).join(' → ')} · ${FREQ[k][0]}–${FREQ[k][1]} days/wk</small></div></div>`}).join('')}
- <div class="sec">📅 Training days per week</div><div class="flex" style="gap:6px">${Array.from({length:hi-lo+1},(_,i)=>lo+i).map(x=>`<button class="btn sm ${x===n?'':'sec2'}" style="flex:1" onclick="setDays(${x})">${x}</button>`).join('')}</div>
- <p class="muted" style="margin-top:6px">Rest days are placed in between automatically. ${locked?'Changes apply next week.':''}</p>
+ <div class="sec">📅 Training days per week</div><div class="chips">${Array.from({length:hi-lo+1},(_,i)=>lo+i).map(x=>`<button class="${x===n?'on':''}" style="flex:1" onclick="setDays(${x})">${x}</button>`).join('')}</div>
+ <p class="t-caption" style="margin-top:var(--s1)">Rest days are placed in between automatically. ${locked?'Changes apply next week.':''}</p>
  ${sciCard(['📅','Which split is best?','When total weekly sets are equal, splits build similar muscle. Training each muscle at least 2×/week has a small edge — pick the one you will actually stick to.','Schoenfeld et al., 2016 & 2019 meta-analyses, Sports Med'])}`};
 // Mid-week (a session done, or not Monday) the user picks: rebuild the rest of this week now, or start next Monday.
 function pickSplit(k){if(!SPLITS[k])return;
@@ -94,7 +94,7 @@ function setDays(x){const k=S.nextSplit||S.split;S.trainDays[k]=x;if(doneCount()
 // ================= FASTING: warn + analyse what eating does now =================
 fastOK=function(){if(!S.fast.on||viewDate!==today())return true;const s=fastState();if(s.open)return true;
  const w=fastWin(),hin=w.h-s.left,st=[...FAST_HRS].reverse().find(x=>x[0]<=hin);
- if(!confirm(`⏳ Your eating window isn't open yet (${S.fast.proto}). It opens in ${dur(s.left)} at ${hh(w.st)}.\n\nYou're ${dur(hin)} into your fast — stage: ${st[2]}.\n\nAre you sure you want to eat now?`))return false;
+ {noticeSheet('Outside your eating window',`⏳ Your eating window isn't open yet (${S.fast.proto}). It opens in ${dur(s.left)} at ${hh(w.st)}.\n\nYou're ${dur(hin)} into your fast — stage: ${st[2]}.`);return false}
  S.fastLog??=[];S.fastLog.push([Date.now(),+hin.toFixed(1)]);save();
  const got=hin>=16?'You still reached ketone production — good work.':hin>=12?'You reached the fat-burning switch (~12 h).':'This was a short fast — mostly digestion and glycogen use.';
  setTimeout(()=>openSheet(`<h3 style="font-size:20px">🧬 What just happened in your body</h3>
@@ -125,7 +125,10 @@ V.article=i=>{const [e,t,m,secs,src]=ARTICLES[i];return`<div class="top">${backB
 
 // ================= NOTIFICATIONS =================
 S.notif??={water:true,food:true,workout:true,fast:true,weigh:false};
-const LN=()=>window.Capacitor?.Plugins?.LocalNotifications;
+const LNraw=()=>window.Capacitor?.Plugins?.LocalNotifications;let _ln=null;
+const LN=()=>{const P=LNraw();if(!P)return P;if(_ln?.P===P)return _ln.W;
+ const schedule=async o=>{let exact=false;try{exact=(await P.checkExactNotificationSetting()).exact_alarm==='granted'}catch(e){}return P.schedule({...o,notifications:o.notifications.map(n=>({...n,isExactNotification:exact}))})};
+ _ln={P,W:new Proxy(P,{get:(t,k)=>k==='schedule'?schedule:t[k]})};return _ln.W};
 async function schedNotifs(){const L=LN();if(!L||!S.profile)return;
  try{const p=await L.checkPermissions();if(p.display!=='granted'){const r=await L.requestPermissions();if(r.display!=='granted')return}
   const pend=await L.getPending();if(pend.notifications.length)await L.cancel({notifications:pend.notifications.map(n=>({id:n.id}))});
@@ -147,7 +150,7 @@ async function schedNotifs(){const L=LN();if(!L||!S.profile)return;
 function schedFast(){schedNotifs()}
 try{LN()?.addListener('localNotificationActionPerformed',a=>{const g=a.notification?.extra?.go;if(g){viewDate=today();if(['fasting'].includes(g)){stack=[];push(g)}else go(g)}})}catch(e){}
 document.addEventListener('resume',schedNotifs);document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedNotifs()});
-V.notifs=()=>{const row=(k,e,t,s)=>`<div class="row" onclick="S.notif.${k}=!S.notif.${k};save();schedNotifs();render()"><span style="font-size:22px">${e}</span><div class="rbody"><b>${t}</b><small>${s}</small></div><span class="chip" style="background:${S.notif[k]?'var(--good)':'var(--fill)'};color:${S.notif[k]?'var(--on-accent)':'inherit'}">${S.notif[k]?'ON':'OFF'}</span></div>`;
+V.notifs=()=>{const row=(k,e,t,s)=>`<div class="row" onclick="S.notif.${k}=!S.notif.${k};save();schedNotifs();render()"><span style="font-size:22px">${e}</span><div class="rbody"><b>${t}</b><small>${s}</small></div><span class="chip" style="background:${S.notif[k]?'color-mix(in srgb,var(--good) 18%,var(--surface))':'var(--fill)'};color:${S.notif[k]?'color-mix(in srgb,var(--good) 55%,var(--ink))':'inherit'}">${S.notif[k]?'ON':'OFF'}</span></div>`;
  return`<div class="top">${backBtn()}<h1>Reminders</h1><span></span></div><p class="muted" style="margin-bottom:12px">Notifications arrive even when you're in another app.${LN()?'':' (Only available in the Android app.)'}</p>
  <div class="list">${row('fast','⏳','Fasting window','When your eating window opens, 1 h before it closes, and when it closes')}${row('food','🍽️','Meals','Breakfast, lunch & dinner logging (off while fasting mode is on)')}${row('water','💧','Water','Every 2 hours, 9am–7pm')}${row('workout','💪','Workout & cardio','What\'s on today\'s plan, rest days, and deadlines to make up a missed workout')}${row('weigh','⚖️','Weigh-in','Every morning at 7:30')}</div>`};
 

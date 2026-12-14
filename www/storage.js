@@ -62,11 +62,12 @@
   }
 
   // Load: parse → migrate. On corrupt JSON keep the raw copy and fall back to the last good daily copy.
+  const noKey = t => t.replace(/("apiKey"\s*:\s*")[^"]*/g, '$1');
   function load(ls) {
     ls = ls || root.localStorage; const raw = ls.getItem(KEY); let s = null, status = 'ok';
     try { s = JSON.parse(raw || 'null'); if (s !== null && !isObj(s)) throw new Error('not an object'); }
     catch (e) {
-      try { ls.setItem('gq_corrupt_' + Date.now(), String(raw)); } catch (_) {}
+      try { ls.setItem('gq_corrupt_' + Date.now(), noKey(String(raw))); } catch (_) {}
       status = 'corrupt'; s = null;
       try { const last = JSON.parse(ls.getItem(LAST) || 'null'); if (last && isObj(last.data)) { s = last.data; status = 'recovered:' + last.day; } } catch (_) {}
     }
@@ -79,16 +80,23 @@
   }
 
   // Once per day: keep a last-good copy in localStorage and (native) a dated file, pruned to 7.
+  function dropKeys(ls) {
+    for (let i = (ls.length || 0) - 1; i >= 0; i--) try { const k = ls.key(i), t = k?.startsWith('gq_corrupt_') && ls.getItem(k); if (t && noKey(t) !== t) ls.setItem(k, noKey(t)); } catch (_) {}
+    for (const k of [LAST, ...Array.from({ length: CURRENT - 1 }, (_, i) => 'gq_pre_v' + (i + 2))]) try {
+      const raw = ls.getItem(k); if (!raw || !raw.includes('"apiKey"')) continue;
+      const d = JSON.parse(raw), o = k === LAST ? d.data : d; if (o && 'apiKey' in o) { delete o.apiKey; ls.setItem(k, JSON.stringify(d)); }
+    } catch (_) {}
+  }
   async function snapshot(s, ls, P) {
-    ls = ls || root.localStorage; P = P || root.Capacitor?.Plugins;
+    ls = ls || root.localStorage; P = P || root.Capacitor?.Plugins; dropKeys(ls);
     const d = new Date(), day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     let last = null; try { last = JSON.parse(ls.getItem(LAST) || 'null'); } catch (_) {}
     try { if (!s.preCopyAt && ls.getItem('gq_pre_v' + CURRENT) != null) s.preCopyAt = Date.now(); } catch (_) {}
     if (s.preCopyAt && Date.now() - s.preCopyAt > 14 * 864e5) { for (let v = 2; v <= CURRENT; v++) { try { ls.removeItem && ls.removeItem('gq_pre_v' + v); } catch (_) {} } delete s.preCopyAt; }
     if (last && last.day === day) return false;
-    const json = JSON.stringify(s);
+    const { apiKey, ...data } = s, json = JSON.stringify(data);
     // The last-good copy doubles storage use; past ~1.8M chars (≈ several years of logs) rely on file backups.
-    try { if (json.length < LAST_MAX) ls.setItem(LAST, JSON.stringify({ day, ts: Date.now(), data: s })); else ls.removeItem && ls.removeItem(LAST); } catch (_) { try { ls.removeItem && ls.removeItem(LAST); } catch (e) {} }
+    try { if (json.length < LAST_MAX) ls.setItem(LAST, JSON.stringify({ day, ts: Date.now(), data })); else ls.removeItem && ls.removeItem(LAST); } catch (_) { try { ls.removeItem && ls.removeItem(LAST); } catch (e) {} }
     s.lastBackup = Date.now();
     const FS = P?.Filesystem; if (!FS) return true;
     try {
@@ -99,7 +107,7 @@
     return true;
   }
   async function listBackups(P) { const FS = (P || root.Capacitor?.Plugins)?.Filesystem; if (!FS) return []; try { return (await FS.readdir({ path: 'backups', directory: 'DATA' })).files.map(f => f.name || f).filter(n => n.endsWith('.json')).sort().reverse(); } catch (e) { return []; } }
-  async function readBackup(name, P) { const FS = (P || root.Capacitor?.Plugins).Filesystem; const r = await FS.readFile({ path: `backups/${name}`, directory: 'DATA', encoding: 'utf8' }); return JSON.parse(r.data); }
+  async function readBackup(name, P) { const FS = (P || root.Capacitor?.Plugins).Filesystem; const r = await FS.readFile({ path: `backups/${name}`, directory: 'DATA', encoding: 'utf8' }), d = JSON.parse(r.data); delete d.apiKey; return d; }
 
   const API = { KEY, CURRENT, MIGRATIONS, migrate, load, snapshot, listBackups, readBackup };
   root.RWStore = API;

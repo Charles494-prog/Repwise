@@ -18,7 +18,7 @@
     ['deload', '🪶', 'Deload', 'One light session (~60% weights) to recover. Switch it on from the workout screen during a workout.', () => S.active ? (S.active.deload ? 'On (this workout)' : 'Off (this workout)') : 'Per workout', null, "S.active?deloadSheet():toast('Start a workout, then tap Deload on the workout screen')", 0],
     ['lang', '🗣️', 'Coach language', 'English or Taglish coach voice.', () => S.profile?.lang === 'tl' ? 'Taglish' : 'English', "setLang(S.profile?.lang==='tl'?'en':'tl')", null, 0],
     ['routes', '🗺️', 'Route suggestions', 'Suggests running and walking loops near you (needs your own free key).', () => !!S.orsKey, null, 'routeKeyScreen()', 0],
-    ['ai', '🤖', 'AI food photos', 'Log a meal from a photo using your own Anthropic API key.', () => !!S.apiKey, null, "push('settings')", 0],
+    ['ai', '🤖', 'AI food photos', 'Log a meal from a photo using a free Google Gemini key.', () => !!S.apiKey, null, "push('settings')", 0],
   ];
   const chip = st => typeof st === 'string' ? `<span class="md-st">${esc(st)}</span>` : `<span class="md-st ${st ? 'on' : ''}">${st ? 'On' : 'Off'}</span>`;
   const sw = (on, js, name) => `<button class="sw ${on ? 'on' : ''}" role="switch" aria-checked="${on}" aria-label="${name}" onclick="event.stopPropagation();${js}"><i></i></button>`;

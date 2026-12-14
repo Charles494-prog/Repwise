@@ -46,12 +46,12 @@ body.full nav{display:none}
 .rbody{flex:1;min-width:0}.rbody b{font-size:16px;display:block}.rbody small{color:var(--muted);font-size:13px;display:block;margin-top:2px}
 .chev{color:var(--ink-3);font-size:22px}
 .prog{height:5px;background:var(--fill);border-radius:3px;margin-top:8px;overflow:hidden}
-.prog>i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.prog>i{display:block;height:100%;border-radius:3px;background:var(--acc);transition:width .8s cubic-bezier(.2,.8,.2,1)}
 .card{background:var(--card);border-radius:var(--r);padding:16px;margin-bottom:14px;box-shadow:0 4px 20px var(--shadow-c)}
 .card h3{font-size:17px;margin-bottom:10px}
 .sec{font-size:18px;font-weight:800;margin:20px 0 10px}
 .muted{color:var(--muted);font-size:14px}
-.btn{display:block;width:100%;padding:16px;border:none;border-radius:16px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:var(--on-accent);font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 8px 20px color-mix(in srgb,var(--accent) 25%,transparent);transition:transform .12s}
+.btn{display:block;width:100%;padding:16px;border:none;border-radius:16px;background:var(--acc);color:var(--on-accent);font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 8px 20px color-mix(in srgb,var(--accent) 25%,transparent);transition:transform .12s}
 .btn:active{transform:scale(.97)}
 .btn.sec2{background:var(--surface);color:var(--txt);box-shadow:0 2px 10px var(--shadow-c)}
 .btn.sm{display:inline-block;width:auto;padding:8px 14px;font-size:14px;border-radius:12px}
@@ -78,7 +78,7 @@ nav button.on{color:var(--acc)}nav button.on svg{transform:translateY(-2px) scal
 /* onboarding */
 .ob{min-height:100vh;display:flex;flex-direction:column;padding:16px 0 24px}
 .obbar{height:6px;background:var(--fill);border-radius:3px;overflow:hidden;margin:10px 0 26px}
-.obbar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .5s}
+.obbar i{display:block;height:100%;background:var(--acc);transition:width .5s}
 .ob h2{font-size:27px;font-weight:800;margin-bottom:6px;line-height:1.2}
 .opt{display:flex;align-items:center;gap:14px;background:var(--surface);border:2px solid transparent;border-radius:18px;padding:16px;margin:10px 0;cursor:pointer;box-shadow:0 2px 12px var(--shadow-c);transition:.2s}
 .opt:active{transform:scale(.98)}.opt.on{border-color:var(--acc);background:var(--accent-soft)}
@@ -98,7 +98,7 @@ nav button.on{color:var(--acc)}nav button.on svg{transform:translateY(-2px) scal
 .node.done:not(:last-child)::before{background:var(--good)}
 .dot{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:18px;background:var(--fill);z-index:1}
 .node.done .dot{background:var(--good);color:var(--on-accent)}
-.node.cur .dot{background:linear-gradient(135deg,var(--acc),var(--acc2));color:var(--on-accent);animation:pulse 1.6s infinite}
+.node.cur .dot{background:var(--acc);color:var(--on-accent);animation:pulse 1.6s infinite}
 .badge{display:inline-block;padding:3px 10px;border-radius:10px;font-size:12px;font-weight:800}
 .segs{display:flex;gap:4px;margin:12px 0}.segs i{flex:1;height:5px;border-radius:3px;background:var(--fill)}.segs i.on{background:var(--acc)}
 .player-ex{text-align:center;padding:10px 0}
@@ -125,6 +125,7 @@ nav button.on{color:var(--acc)}nav button.on svg{transform:translateY(-2px) scal
 <script src="storage.js"></script>
 <script src="core.js"></script>
 <script src="popups.js"></script>
+<script src="confirm.js"></script>
 <script>
 const V={};
 // ================= DATA =================
@@ -248,8 +249,8 @@ function bodyFat(){const p=S.profile;if(!p)return null;const bmi=p.weight/Math.p
 function bfLabel(bf,sex){const c=sex==='m'?[6,14,18,25]:[14,21,25,32];return bf<c[0]?'Stage-lean':bf<c[1]?'Athletic 💪':bf<c[2]?'Fit':bf<c[3]?'Average':'Above average'}
 function targets(){const p=S.profile;if(!p)return null;const bmr=10*p.weight+6.25*p.height-5*p.age+(p.sex==='m'?5:-161),tdee=bmr*p.activity,adj=p.deficit!=null?-p.deficit:{cut:-500,slowcut:-250,maintain:0,bulk:300}[p.goal];
  return{bmr:Math.round(bmr),tdee:Math.round(tdee),kcal:Math.round(tdee+adj),protein:Math.round(p.weight*(p.goal==='bulk'?1.8:2.0)),adj,water:Math.round(p.weight*35/250)*250,steps:p.goal.includes('cut')?10000:8000}}
-const dayFood=d=>S.food[d]||[];
-const sum=(a,i)=>a.reduce((s,x)=>s+x[i],0);
+const dayFood=d=>Array.isArray(S.food&&S.food[d])?S.food[d]:[];
+const sum=(a,i)=>a.reduce((s,x)=>s+(Number.isFinite(+(x&&x[i]))?+x[i]:0),0);
 const e1rm=(w,r)=>w*(1+r/30);
 const score=(w,r)=>w>0?1000+e1rm(w,r):r;
 function bestSet(ex){let b=null;for(const w of S.workouts)for(const s of w.sets)if(s.ex===ex&&(!b||score(s.w,s.r)>score(b.w,b.r)))b=s;return b}
@@ -338,7 +339,7 @@ function bmiMeter(b){const lo=15,hi=40,pos=Math.min(100,Math.max(0,(b-lo)/(hi-lo
  const c=b<18.5?['Underweight','var(--accent-2)','Below the healthy range — focus on eating enough and building muscle.']:b<25?['Healthy','var(--ok)','Right in the healthy range. Nice!']:b<30?['Overweight','var(--warn)','A bit above the healthy range — a small calorie deficit will help.']:b<35?['Obese (Class I)','var(--warn)','Health risk is raised — steady fat loss will make a big difference.']:['Obese (Class II+)','var(--danger)','High health risk — losing weight gradually is strongly recommended.'];
  const z=x=>(x-lo)/(hi-lo)*100;
  return`<div class="card" style="text-align:left"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="muted">Your BMI</span><b style="font-size:26px;color:${c[1]}">${b.toFixed(1)}</b></div>
- <div style="position:relative;margin:14px 0 6px;height:14px;border-radius:7px;background:linear-gradient(90deg,var(--accent-2) 0%,var(--accent-2) ${z(18.5)-3}%,var(--ok) ${z(18.5)+3}%,var(--ok) ${z(25)-3}%,var(--warn) ${z(25)+3}%,var(--warn) ${z(30)-3}%,var(--warn) ${z(30)+3}%,var(--warn) ${z(35)-3}%,var(--danger) ${z(35)+3}%)">
+ <div style="position:relative;margin:14px 0 6px;height:14px;border-radius:7px;display:flex;overflow:visible">${[[15,18.5,'var(--accent-2)'],[18.5,25,'var(--ok)'],[25,35,'var(--warn)'],[35,40,'var(--danger)']].map(([a,b2,col],k)=>`<span style="width:${z(b2)-z(a)}%;background:${col};border-radius:${k===0?'7px 0 0 7px':k===3?'0 7px 7px 0':'0'}"></span>`).join('')}
  <i style="position:absolute;left:${pos}%;top:-6px;width:6px;height:26px;margin-left:-3px;border-radius:3px;background:var(--ink);border:2px solid var(--surface);box-shadow:0 1px 4px var(--shadow-c);transition:left .25s"></i></div>
  <div class="muted" style="position:relative;height:14px;font-size:11px">${[15,18.5,25,30,35,40].map(x=>`<span style="position:absolute;left:${z(x)}%;transform:translateX(${x===15?0:x===40?-100:-50}%)">${x}</span>`).join('')}</div>
  <p style="margin:10px 0 0"><b style="color:${c[1]}">${c[0]}</b> <span class="muted">· ${c[2]}</span></p></div>`}
@@ -378,7 +379,7 @@ V.plan=()=>{const t=targets(),d=viewDate,isT=d===today(),f=dayFood(d),k=sum(f,1)
  ${row({done:wIn,e:'⚖️',bg:'var(--tile-5)',t:'Weigh-in',s:wIn?`${S.weights.filter(w=>iso(w[0])===d).at(-1)[1]} kg logged`:'Track your progress',on:'weighIn()'})}
  </div>
  ${isT?fastCard():''}
- <div class="card" style="margin-top:14px;background:linear-gradient(135deg,var(--accent-soft),color-mix(in srgb,var(--warn) 14%,var(--surface)))"><b>💬 ${CHEERS[dayIdx()%CHEERS.length]}</b></div>
+ <div class="card" style="margin-top:14px;background:var(--accent-soft);color:var(--ink)"><b>💬 ${CHEERS[dayIdx()%CHEERS.length]}</b></div>
  ${sciCard(SCIENCE[dayIdx()%SCIENCE.length],'🔬 Science tip of the day')}
  <div class="sec">💡 Tips for you</div>${tips().slice(0,3).map(x=>`<div class="tip">${x}</div>`).join('')}`};
 function sciCard([e,t,txt,src],head){return`<div class="card"><small class="muted" style="font-weight:800">${head||''}</small><div class="flex" style="align-items:flex-start;margin-top:6px"><span style="font-size:30px;flex:none">${e}</span><div><b>${t}</b><p style="font-size:14px;margin:4px 0;line-height:1.45">${txt}</p><small class="muted">📚 ${src}</small></div></div></div>`}
@@ -404,13 +405,13 @@ V.workouts=()=>{const pk=todaysProg(),r=(k,feat)=>{const P=PROGS[k];return`<div 
  <div class="row" onclick="push('splits')" style="margin-bottom:10px"><span style="font-size:22px">🗓️</span><div class="rbody"><b>${SPLITS[S.split].name}</b><small>Workout style · tap to change</small></div><span class="chev">›</span></div>
  <p class="muted" style="margin-bottom:6px">Recommended today</p>${r(pk,true)}
  <div class="list stagger">${[...new Set([...SPLITS[S.split].days,'home','free'])].filter(k=>k!==pk).map(k=>r(k)).join('')}</div>
- <div class="sec">History</div><div class="list">${S.workouts.slice(-8).reverse().map(w=>`<div class="row" style="cursor:default"><div class="tile" style="background:color-mix(in srgb,var(--accent-2) 14%,var(--surface));font-size:22px;width:44px;height:44px">${(PROGS[w.prog]||PROGS.free).e}</div><div class="rbody"><b>${(PROGS[w.prog]||PROGS.free).name}</b><small>${new Date(w.ts).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})} · ${w.sets.length} sets${w.prs?` · ${w.prs} PR 🏅`:''}</small></div><span class="badge" style="background:var(--accent-soft);color:var(--acc)">+${w.xp}</span></div>`).join('')||'<div class="row muted" style="cursor:default">No workouts yet — start one above!</div>'}</div>`};
+ <div class="sec">History</div><div class="list">${S.workouts.slice(-8).reverse().map(w=>`<div class="row" style="cursor:default"><div class="tile" style="background:color-mix(in srgb,var(--accent-2) 14%,var(--surface));font-size:22px;width:44px;height:44px">${(PROGS[w.prog]||PROGS.free).e}</div><div class="rbody"><b>${(PROGS[w.prog]||PROGS.free).name}</b><small>${new Date(w.ts).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})} · ${w.sets.length} sets${w.prs?` · ${w.prs} PR 🏅`:''}</small></div><span class="badge" style="background:var(--accent-soft);color:color-mix(in srgb,var(--accent) 75%,var(--ink))">+${w.xp}</span></div>`).join('')||'<div class="row muted" style="cursor:default">No workouts yet — start one above!</div>'}</div>`};
 V.prog=k=>{const P=PROGS[k];
  return`<div class="top">${backBtn()}<span></span><span></span></div>
  <div class="card" style="background:${P.bg};text-align:center;box-shadow:none"><div style="font-size:70px;animation:bounce .5s">${P.e}</div><h1 style="font-size:26px">${P.name}</h1><p class="muted">${P.sub}</p></div>
  ${P.ex.length?`<div class="list stagger">${P.ex.map((e,i)=>{const s=sugg(e),b=bestSet(e);return`<div class="row" style="cursor:default"><div class="tile" style="background:${PASTEL[i%8]};width:48px;height:48px;font-size:24px">${EX[e][2]}</div><div class="rbody"><b>${escT(e)}</b><small>${b?`Best ${b.w}kg × ${b.r} · Target ${s.w}kg × ${s.r}`:'3–4 sets · 8–12 reps'}</small></div></div>`}).join('')}</div>`:'<p class="muted" style="text-align:center">Add any exercise once you start.</p>'}
  <div class="sticky"><button class="btn" onclick="startW('${k}')">${S.active?'Restart with this workout':'Start Workout'}</button></div>`};
-function startW(k){if(S.active&&S.active.sets.length&&!confirm('Discard current workout?'))return;const P=PROGS[k];S.active={ts:Date.now(),prog:k,list:P.ex.length?P.ex.map(e=>S.subs[e]&&EX[S.subs[e]]?S.subs[e]:e):['Push-up'],idx:0,sets:[],xp:0,prs:0,ups:[],qs:[]};save();stack=[];push('player')}
+function startW(k){if(S.active&&S.active.sets.length&&!startW.ok){askSheet('Discard current workout?','The sets you logged in it will be lost.','Discard',()=>{startW.ok=true;startW(k)});return}startW.ok=false;const P=PROGS[k];S.active={ts:Date.now(),prog:k,list:P.ex.length?P.ex.map(e=>S.subs[e]&&EX[S.subs[e]]?S.subs[e]:e):['Push-up'],idx:0,sets:[],xp:0,prs:0,ups:[],qs:[]};save();stack=[];push('player')}
 V.player=()=>{const a=S.active;if(!a)return V.workouts();const ex=a.list[a.idx],s=sugg(ex),mine=a.sets.filter(x=>x.ex===ex);
  const last=mine.at(-1),w=last?last.w:s.w,r=last?last.r:s.r;
  const qh=questList().filter(q=>q.i<q.steps.length&&q.steps[q.i][0]===ex);
@@ -443,7 +444,7 @@ function addSet(){const a=S.active,ex=a.list[a.idx],w=+$('#pw').value||0,r=parse
  const ups=grantXP(ex,xp);a.ups.push(...ups);const qm=checkQuests(ex,r,w);a.qs.push(...qm);save();render();
  xpFly(`+${xp} XP`);if(pr){setTimeout(()=>toast(`🏅 NEW PR! ${w}kg × ${r} — 2× XP!`),200);confetti(30)}else if(ov)setTimeout(()=>toast(`📈 Overload! Beat last session — bonus XP. Beat your all-time best for 2×!`),200)
  if(qm.length)setTimeout(()=>toast(qm.join('<br>')),1600)}
-function finishW(){const a=S.active;if(!a.sets.length){if(confirm('No sets logged. Exit workout?')){S.active=null;save();go('workouts')}return}
+function finishW(){const a=S.active;if(!a.sets.length){askSheet('Exit workout?','No sets were logged.','Exit',()=>{S.active=null;save();go('workouts')});return}
  S.workouts.push({ts:a.ts,prog:a.prog,sets:a.sets,xp:a.xp,prs:a.prs});S.active=null;save();stack=[['summary',[a]]];render('up');confetti(80)}
 V.summary=a=>{const mins=Math.max(1,Math.round((Date.now()-a.ts)/6e4));return`<div style="text-align:center;padding-top:40px"><div style="font-size:90px;animation:bounce .6s">🏆</div><h1>Workout complete!</h1><p class="muted">${CHEERS[Math.floor(Math.random()*CHEERS.length)]}</p></div>
  <div class="grid2 stagger" style="margin:22px 0"><div class="stat"><small>XP earned</small><b data-count="${a.xp}">0</b></div><div class="stat"><small>Sets</small><b>${a.sets.length}</b></div><div class="stat"><small>New PRs</small><b>${a.prs} 🏅</b></div><div class="stat"><small>Time</small><b>${mins} min</b></div></div>
@@ -490,7 +491,7 @@ V.runlive=()=>{const R=RUN;if(!R)return V.run();return`<div class="top"><span cl
  <div class="flex"><button class="btn sec2" onclick="RUN.paused=!RUN.paused;render()">${R.paused?'▶ Resume':'⏸ Pause'}</button><button class="btn" onclick="stopRun()">■ Finish</button></div>
  <p class="muted" style="text-align:center;margin-top:10px">Keep the app open & screen on while tracking.</p>`};
 function stopRun(){const R=RUN;navigator.geolocation.clearWatch(R.watch);clearInterval(R.timer);RUN=null;
- if(R.dist<20&&!confirm('Very short activity. Save anyway?')){go('run');return}
+ if(R.dist<20&&!stopRun.ok){RUN=R;askSheet('Very short activity','Less than 20 m was recorded. Save it anyway?','Save',()=>{stopRun.ok=true;stopRun()},{danger:false,cancel:'Discard',onCancel:()=>{RUN=null;go('run')}});return}stopRun.ok=false;
  const r={type:R.type,ts:R.ts,pts:R.pts,dist:Math.round(R.dist),time:Math.round(R.el),steps:R.steps};S.runs.push(r);
  const xp=Math.round(r.dist/1000*(R.type==='run'?60:30));['Quads','Hamstrings','Calves','Glutes'].forEach(m=>S.xp[m]+=Math.round(xp/2));const rq=checkQuests('Run (km)',r.dist/1000);save();if(rq.length)setTimeout(()=>toast(rq.join('<br>')),3000);
  stack=[];tab='run';render('up');confetti();toast(`${(r.dist/1000).toFixed(2)} km done! +${xp} leg XP 🔥`)}
@@ -501,7 +502,7 @@ V.meals=()=>{const t=targets(),d=viewDate,f=dayFood(d),k=sum(f,1),p=sum(f,2),lef
  return`<div class="top"><h1>Meals</h1><span class="chip">${d===today()?'Today':new Date(d+'T12:00').toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span></div>
  <div class="card" style="text-align:center">${ring(k/t.kcal,'var(--ok)',`<div class="big" data-count="${Math.abs(left)}">0</div><div class="muted">${left>=0?'kcal left':'kcal over'}</div>`)}
  <div class="runstats"><div><b>${k}</b><small>EATEN</small></div><div><b>${t.kcal}</b><small>TARGET</small></div><div><b>${t.tdee+((S.burn||{})[d]||0)-k}</b><small>DEFICIT</small></div></div>${(S.burn||{})[d]?`<p class="muted">🏃 Includes ${(S.burn||{})[d]} kcal burned in tracked activities</p>`:''}
- <div style="text-align:left"><small class="muted">Protein ${p} / ${t.protein} g</small><div class="prog"><i style="width:${Math.min(100,p/t.protein*100)}%;background:linear-gradient(90deg,var(--accent-2),var(--accent-2))"></i></div></div></div>
+ <div style="text-align:left"><small class="muted">Protein ${p} / ${t.protein} g</small><div class="prog"><i style="width:${Math.min(100,p/t.protein*100)}%;background:var(--accent-2)"></i></div></div></div>
  <button class="btn sec2" onclick="foodSheet()">✏️ Add food</button>
  <div id="aiout"></div>
  <div class="grid2" style="margin-top:10px"><button class="btn sec2" onclick="push('foodsci')">🥗 Smart foods</button><button class="btn sec2" onclick="push('supps')">💊 Supplements</button></div>
@@ -513,17 +514,6 @@ function foodSheet(pre={}){openSheet(`<h3 style="font-size:20px">Add food</h3>
  <button class="btn" style="margin-top:10px" onclick="addFood()">Add</button>`)}
 function addFood(){const n=$('#fn').value.trim(),x=+$('#fx').value||1,k=Math.round((+$('#fk').value||0)*x),p=Math.round((+$('#fp').value||0)*x);if(!n||!k)return toast('Enter name and kcal');if(!fastOK())return;
  (S.food[viewDate]??=[]).push([x!==1?`${n} ×${x}`:n,k,p]);save();closeSheet();render();xpFly(`+${k} kcal`)}
-async function analyzePhoto(inp){const f=inp.files[0];if(!f)return;const out=$('#aiout');
- if(!S.apiKey){S.apiKey=prompt('Paste your Anthropic API key (stored only on this phone). Get one at console.anthropic.com');if(!S.apiKey)return;save()}
- out.innerHTML='<div class="card" style="text-align:center;margin-top:14px"><div class="loader" style="width:50px;height:50px;border-width:5px;margin:10px auto"></div><b>Analyzing your meal…</b></div>';
- const b64=await new Promise(r=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,1024/Math.max(img.width,img.height));c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.8).split(',')[1])};img.src=URL.createObjectURL(f)});
- try{const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-  body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:500,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:b64}},{type:'text',text:'Identify the food in this photo and estimate the portion. Reply ONLY with JSON: {"recognized":true|false,"name":"short description","kcal":number,"protein":number}. If it is not food or unclear, set recognized false.'}]}]})});
-  const j=await res.json();if(!res.ok){if(res.status===401){S.apiKey=null;save()}throw new Error(j.error?.message||res.status)}
-  const d=JSON.parse(j.content[0].text.match(/\{[\s\S]*\}/)[0]);out.innerHTML='';
-  if(!d.recognized){toast("🤔 Couldn't recognize that — enter it manually");foodSheet();return}
-  foodSheet({name:d.name,kcal:Math.round(d.kcal),protein:Math.round(d.protein)});toast(`🍽️ Looks like ${esc(d.name)} — check & add`)}
- catch(e){out.innerHTML='';toast('⚠️ AI failed: '+esc(e.message));foodSheet()}inp.value=''}
 function deficitSeries(days=30){const t=targets();let c=0;const v=[],l=[];for(let i=days-1;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const k=sum(dayFood(iso(d)),1);if(k)c+=t.tdee+((S.burn||{})[iso(d)]||0)-k;v.push(c);l.push(d.getDate())}return[v,l,c]}
 
 // ================= CHALLENGES =================
@@ -531,7 +521,7 @@ V.challenges=()=>{const qs=questList();
  return`<div class="top"><h1>Challenges</h1></div>
  <div class="list stagger">${qs.map(q=>{const done=q.i>=q.steps.length;return`<div class="row" onclick="push('quest','${q.id}')"><div class="tile" style="background:var(--tile-4)">${q.icon}</div><div class="rbody"><b>${escT(q.name)} ${done?'🏆':''}</b><small>${done?'Completed!':`Next: ${stepLbl(q.steps[q.i])}`}</small><div class="prog"><i style="width:${q.i/q.steps.length*100}%"></i></div></div><span class="chev">›</span></div>`}).join('')}
  <div class="row" onclick="newQuest()"><div class="tile" style="background:var(--tile-6)">➕</div><div class="rbody"><b>New challenge</b><small>Skill paths & custom goals</small></div><span class="chev">›</span></div></div>
- <div class="sec">🏆 Muscle Ranks</div><div class="grid2 stagger">${MUSCLES.map(m=>{const r=rankOf(S.xp[m]),d=daysSince(m);return`<div class="stat"><small>${m}</small><b style="font-size:16px;color:${r.color}">${r.name}</b><div class="prog"><i style="width:${r.cur/r.need*100}%;background:${r.color}"></i></div><small style="text-transform:none;font-weight:600">${kXP(r.cur)}/${kXP(r.need)} XP${d!=null?` · ${d}d ago`:''}</small></div>`}).join('')}</div>
+ <div class="sec">🏆 Muscle Ranks</div><div class="grid2 stagger">${MUSCLES.map(m=>{const r=rankOf(S.xp[m]),d=daysSince(m);return`<div class="stat"><small>${m}</small><b style="font-size:16px;color:color-mix(in srgb,${r.color} 50%,var(--ink))">${r.name}</b><div class="prog"><i style="width:${r.cur/r.need*100}%;background:${r.color}"></i></div><small style="text-transform:none;font-weight:600">${kXP(r.cur)}/${kXP(r.need)} XP${d!=null?` · ${d}d ago`:''}</small></div>`}).join('')}</div>
  <p class="muted" style="margin-top:10px;text-align:center">Iron → Bronze → Silver → Gold → Platinum → Diamond → Master → Grandmaster → Legend → Arnold</p>
  <div class="sec">🏅 Personal Records</div><div class="list">${Object.keys(EX).map(e=>[e,bestSet(e)]).filter(x=>x[1]).map(([e,b])=>`<div class="row" style="cursor:default"><span style="font-size:22px">${EX[e][2]}</span><div class="rbody"><b>${e}</b><small>e1RM ${Math.round(e1rm(b.w,b.r))} kg</small></div><b>${b.w}kg × ${b.r}</b></div>`).join('')||'<div class="row muted" style="cursor:default">Log sets to set PRs.</div>'}</div>`};
 function newQuest(){const avail=Object.keys(TREES).filter(id=>!(id in S.quests));openSheet(`<h3 style="font-size:20px">Pick challenges</h3><p class="muted">Run as many as you want at once.</p>${['Bodyweight','Strength','Endurance'].map(c=>{const ids=avail.filter(id=>TREES[id].cat===c);return ids.length?`<div class="sec" style="margin-top:14px">${({Bodyweight:'🤸',Strength:'🏋️',Endurance:'🏃'})[c]} ${c}</div>`+ids.map(id=>`<div class="opt" onclick="S.quests['${id}']=0;save();this.remove();render();toast('${TREES[id].icon} ${TREES[id].name} started!')"><span class="e">${TREES[id].icon}</span><div><b>${TREES[id].name}</b><small>${TREES[id].steps.length} checkpoints · from ${esc(stepLbl(TREES[id].steps[0]))}</small></div></div>`).join(''):''}).join('')}
@@ -543,7 +533,8 @@ V.quest=id=>{const q=questList().find(x=>x.id===id);if(!q)return V.challenges();
  <div class="card stagger">${q.steps.map((st,k)=>{const t=st[2];return`<div class="node ${k<q.i?'done':k===q.i?'cur':''}"><div class="dot">${k<q.i?'✓':k===q.i?'⚔️':'🔒'}</div><div style="flex:1;opacity:${k>q.i?.5:1}"><b>${escT(stepLbl(st))}</b>${k===q.i?`<p class="muted" style="margin:4px 0 8px">${t}</p><button class="btn sm" onclick="testCP('${q.id}')">I did it — test</button>`:''}${k<q.i?'<br><small class="muted">Cleared</small>':''}</div></div>`}).join('')}</div>
  ${done?'<div class="card" style="text-align:center"><div class="big">🏆</div><b>Quest complete — legend!</b><p class="muted">Ready for more? Raise the goal 👇</p></div>':''}
  <button class="btn" style="margin-bottom:10px" onclick="raiseSheet('${id}')">🎯 ${done?'Raise the goal':'Change / raise the goal'}</button>
- <button class="btn sec2" onclick="if(confirm('Abandon this challenge?')){${id[0]==='c'?`S.custom.splice(${id.slice(1)},1)`:`delete S.quests['${id}']`};delete S.ext['${id}'];save();back()}">Abandon</button><div style="height:20px"></div>`};
+ <button class="btn sec2" onclick="abandonQ('${id}')">Abandon</button><div style="height:20px"></div>`};
+function abandonQ(id){askSheet('Abandon this challenge?','Your progress on it will be lost.','Abandon',()=>{if(id[0]==='c')S.custom.splice(+id.slice(1),1);else delete S.quests[id];delete S.ext[id];save();back()})}
 function raiseSheet(id){const q=questList().find(x=>x.id===id),last=q.steps.at(-1),[e,n,,bw]=last;
  openSheet(`<h3 style="font-size:20px">🎯 Raise the goal</h3><p class="muted">Current final goal: <b>${escT(stepLbl(last))}</b>. Set a new one and we'll add checkpoints to get there.</p>
  <select id="rge">${[...new Set([e,...Object.keys(EX)])].map(x=>`<option ${x===e?'selected':''}>${escT(x)}</option>`).join('')}</select>
@@ -577,13 +568,13 @@ V.settings=()=>{const p=S.profile;return`<div class="top">${backBtn()}<h1>Settin
  <p class="muted" style="text-align:center;font-style:italic;margin:6px 0 14px"><span style="display:block;margin:0 auto 6px;background:var(--accent-2);border-radius:16px;padding:10px;width:max-content"><img src="logo.png" alt="RepWise" style="width:90px;display:block"></span>“Be Wise in Every Rep”</p>
  <div class="list"><div class="row" onclick="startOB()"><span style="font-size:22px">👤</span><div class="rbody"><b>Redo my plan</b><small>Goal, body, dream weight & body fat, deficit, fasting</small></div><span class="chev">›</span></div>
  <div class="row" onclick="measSheet()"><span style="font-size:22px">📏</span><div class="rbody"><b>Body measurements</b><small>Waist, neck, hip → accurate body fat</small></div><span class="chev">›</span></div>
- <div class="row" onclick="S.apiKey=prompt('Anthropic API key',S.apiKey||'')||null;save();toast('Saved')"><span style="font-size:22px">🤖</span><div class="rbody"><b>AI photo key</b><small>${S.apiKey?'Set ✓':'Not set'}</small></div><span class="chev">›</span></div>
+ <div class="row" onclick="aiKeySheet()"><span style="font-size:22px">🤖</span><div class="rbody"><b>AI photo key</b><small>${S.apiKey?'Set ✓':'Not set'}</small></div><span class="chev">›</span></div>
  <div class="row" onclick="push('splits')"><span style="font-size:22px">🗓️</span><div class="rbody"><b>Workout style</b><small>${SPLITS[S.split].name}</small></div><span class="chev">›</span></div>
  <div class="row" onclick="push('fasting')"><span style="font-size:22px">⏳</span><div class="rbody"><b>Intermittent fasting</b><small>${S.fast.on?S.fast.proto+' on':'Off'}</small></div><span class="chev">›</span></div>
  <div class="row" onclick="push('science')"><span style="font-size:22px">🔬</span><div class="rbody"><b>Science library</b><small>${SCIENCE.length} research-backed tips</small></div><span class="chev">›</span></div>
  <div class="row" onclick="push('transfer')"><span style="font-size:22px">🔄</span><div class="rbody"><b>Transfer / backup account</b><small>Move your progress to another device</small></div><span class="chev">›</span></div>
  <div class="row" onclick="push('privacy')"><span style="font-size:22px">🔒</span><div class="rbody"><b>Privacy</b><small>What we store (almost nothing)</small></div><span class="chev">›</span></div>
- <div class="row" onclick="if(confirm('Delete ALL data?')){localStorage.removeItem('gq');['gq_pre_v3','gq_pre_v4','gq_pre_v5'].forEach(k=>localStorage.removeItem(k));location.reload()}"><span style="font-size:22px">🗑️</span><div class="rbody"><b style="color:var(--acc)">Reset everything</b></div></div></div>`};
+ <div class="row" onclick="askSheet('Delete all data?','Every workout, meal and setting on this phone is erased. There is no undo.','Delete everything',()=>{localStorage.removeItem('gq');['gq_pre_v3','gq_pre_v4','gq_pre_v5'].forEach(k=>localStorage.removeItem(k));location.reload()})"><span style="font-size:22px">🗑️</span><div class="rbody"><b style="color:var(--acc)">Reset everything</b></div></div></div>`};
 // ================= DREAM GOALS =================
 // A goal is locked once set: it can only be changed after it has been reached.
 const GOALDEF={weight:{label:'Dream weight',unit:'kg',min:30,max:250,step:.5,cur:()=>S.profile.weight},bf:{label:'Dream body fat',unit:'%',min:3,max:60,step:.5,cur:()=>bodyFat().bf}};
@@ -611,7 +602,7 @@ async function exportFile(){const json=payload(),name=`repwise-${(S.profile.name
 async function copyCode(){const c=await makeCode();$('#codebox').value=c;try{await navigator.clipboard.writeText(c);toast('📋 Code copied! Paste it on your other device')}catch(e){$('#codebox').select();toast('Select & copy the code below')}}
 function restore(txt){let o;try{o=JSON.parse(txt)}catch(e){return toast('⚠️ That file is not a valid backup')}
  if(o.app!=='gymquest'||!o.data)return toast('⚠️ Not a RepWise backup');
- if(S.profile&&!confirm(`Replace this device's progress with ${o.data.profile?.name||'the'} backup from ${new Date(o.exported).toLocaleDateString()}?`))return;
+ if(S.profile&&!restore.ok){askSheet('Replace this device\'s progress?',`It's replaced with ${o.data.profile?.name||'the'} backup from ${new Date(o.exported).toLocaleDateString()}.`,'Replace',()=>{restore.ok=true;restore(txt)});return}restore.ok=false;
  const key=S.apiKey;S=o.data;if(key)S.apiKey=key;save();toast('✅ Account restored! Welcome back, '+esc(S.profile?.name||''));setTimeout(()=>location.reload(),1200)}
 function importFile(inp){const f=inp.files[0];if(!f)return;f.text().then(restore);inp.value=''}
 async function importCode(){try{restore(await readCode($('#codein').value))}catch(e){toast('⚠️ Invalid code')}}
@@ -646,6 +637,7 @@ window.addEventListener('popstate',()=>{});
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="routes.js"></script>
 <script src="cardio.js"></script>
+<script src="bgtrack.js"></script>
 <script src="exercises.js"></script>
 <script src="schedule.js"></script>
 <script src="focus.js"></script>
@@ -656,6 +648,7 @@ window.addEventListener('popstate',()=>{});
 <script src="ultra.js"></script>
 <script src="modes.js"></script>
 <script src="ultra2.js"></script>
+<script src="strictfast.js"></script>
 <script src="aifood.js"></script>
 <script src="rankconfig.js"></script>
 <script src="rankscore.js"></script>
@@ -666,5 +659,7 @@ window.addEventListener('popstate',()=>{});
 <script src="clarity.js"></script>
 <script src="wheel.js"></script>
 <script src="mealsui.js"></script>
+<script src="rankthemeob.js"></script>
+<script src="ultraob.js"></script>
 </body>
 </html>

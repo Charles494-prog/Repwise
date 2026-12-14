@@ -103,11 +103,11 @@ test('balance settings: limits and recovery time are editable; defaults 48 h · 
 
 test('nutrition screen: logged foods come first; suggestions are a small chip under them that opens and can be hidden', async () => {
   await p.open({ state: baseState({ food: { [MON]: [['Rice', 205, 4, 45, 0, 1]] } }), clock: at(MON, 9) });
-  const r = await p.eval(`stack=[];go('meals');const h=$('#app').innerHTML,iL=h.indexOf('Logged'),iW=h.indexOf('>Water<'),iS=h.indexOf('sgchip'),iQ=h.indexOf('class="qa"');
+  const r = await p.eval(`stack=[];go('meals');const h=$('#app').innerHTML,iL=h.indexOf('>Meals<'),iW=h.indexOf('>Water<'),iS=h.indexOf('sgchip'),iQ=h.indexOf('class="qa"');
     const chip=$('.sgchip'),closed=chip&&!chip.open,txt=chip&&chip.querySelector('summary').innerText;
     chip.open=true;const body=$('.sgbody').innerText.length>20;$('.sg-x').click();const hidden=!$('.sgchip')&&!!$('.sg-show');
-    return {iL,iW,iS,iQ,closed,txt,body,hidden,add:!!$('.lg-add')}`);
-  assert.ok(r.iL > 0 && r.iL < r.iW && r.iL < r.iQ, JSON.stringify(r)); assert.ok(r.iS > r.iL);
+    return {iL,iW,iS,iQ,closed,txt,body,hidden,add:!!$('.ml-main')}`);
+  assert.ok(r.iL > 0 && r.iL < r.iW && r.iQ === -1, JSON.stringify(r)); assert.ok(r.iS > r.iL);
   assert.ok(r.closed); assert.match(r.txt, /idea/); assert.ok(r.body); assert.ok(r.hidden); assert.ok(r.add);
   assert.deepEqual(p.errors, []);
 });
