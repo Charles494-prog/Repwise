@@ -73,7 +73,7 @@ class Page {
   }
   async reload() { await this.send('Page.reload'); await sleep(120); await this.ready(); }
   // Wait until every app script has run (a fixed delay was flaky as the app grew).
-  async ready() { for (let i = 0; i < 50; i++) { const r = await this.send('Runtime.evaluate', { expression: "typeof V!=='undefined'&&!!V.train&&typeof afSearch==='function'&&typeof startActivity==='function'", returnByValue: true }).catch(() => null); if (r?.result?.value) break; await sleep(100); } await sleep(150); }
+  async ready() { let ok = false; for (let i = 0; i < 150; i++) { const r = await this.send('Runtime.evaluate', { expression: "document.readyState==='complete'&&typeof V!=='undefined'&&!!V.train&&typeof afSearch==='function'&&typeof startActivity==='function'", returnByValue: true }).catch(() => null); if (r?.result?.value) { ok = true; break; } await sleep(100); } if (!ok) throw new Error('page did not finish loading'); await sleep(150); }
   async waitFor(what, timeout = 5000) {
     const expr = typeof what === 'function' ? `return await (${what.toString()})()`
       : typeof what === 'object' ? `return (${what.js})` : `return !!document.querySelector(${JSON.stringify(what)})`;

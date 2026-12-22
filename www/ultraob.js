@@ -13,3 +13,4 @@ const obOnUltra=()=>OB.active&&OBSTEPS[OB.step]?.k==='ultraOB';
 const _tgUO=window.toggleUltra;window.toggleUltra=on=>{if(!obOnUltra())return _tgUO(on);const t=toast;toast=()=>{};try{return _tgUO(on)}finally{toast=t}};
 const _scpUO=suggestCP;suggestCP=k=>{const v=_scpUO(k);return Number.isFinite(v)&&v>0?v:null};
 const _onbCP=V.onboard;V.onboard=()=>{const h=_onbCP(),s=OBSTEPS[OB.step];if(!s||!['dreamWeight','dreamBF'].includes(s.k)||suggestCP(s.k)!=null)return h;return h.replace(/<div class="coach t" style="margin-top:14px;text-align:left"><span class="ci">🎯<\/span>[\s\S]*?<\/div>(?=<div id="dreamw">)/,'')};
+if(!S.profile)render();

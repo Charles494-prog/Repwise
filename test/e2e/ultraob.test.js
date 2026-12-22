@@ -73,3 +73,43 @@ test('checkpoint coach never prints undefined with empty weight answers', async 
   assert.match(r[2], /Suggested 10-week checkpoint/i);
   assert.deepEqual(p.errors, []);
 });
+
+test('out-of-range onboarding step never crashes and lands on a real screen', async () => {
+  await p.open({ state: baseState({ ultra: { on: false, ack: 1 } }) });
+  const r = await p.eval(`const o=[];for(const v of [-1,-5,OBSTEPS.length+3,NaN,undefined,2.7]){startOB();OB.step=v;let e=null;try{render()}catch(x){e=x.message}o.push({e,st:OB.step,h:!!$('.ob')})}finishOB=()=>{};return {o,n:OBSTEPS.length}`);
+  for (const x of r.o) { assert.equal(x.e, null); assert.ok(x.st >= 0 && x.st <= r.n && Number.isInteger(x.st)); assert.equal(x.h, true); }
+  assert.deepEqual(r.o.map(x => x.st), [0, 0, r.n, 0, 0, 2]);
+  assert.deepEqual(p.errors, []);
+});
+
+test('harness waits for every script so the ultra step exists even on a slow CPU', async () => {
+  await p.send('Emulation.setCPUThrottlingRate', { rate: 20 });
+  try {
+    await p.open({ state: baseState({ ultra: { on: false, ack: 1 } }) });
+    const r = await p.eval(`return {rs:document.readyState,i:OBSTEPS.findIndex(s=>s.k==='ultraOB')}`);
+    assert.equal(r.rs, 'complete'); assert.ok(r.i >= 0);
+  } finally { await p.send('Emulation.setCPUThrottlingRate', { rate: 1 }); }
+});
+
+test('double tapping an answer moves one question, not two', async () => {
+  await p.open({});
+  const tap = async ([x, y]) => { for (const type of ['mousePressed', 'mouseReleased']) await p.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); };
+  const at = await p.eval(`const r=$('.ob .opt').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]`);
+  await tap(at); await tap(at);
+  await new Promise(r => setTimeout(r, 600));
+  assert.equal(await p.eval(`return OBSTEPS[OB.step].k`), 'name');
+  const back = await p.eval(`const r=$('.ob .iconbtn').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]`);
+  await tap(back);
+  assert.equal(await p.eval(`return OBSTEPS[OB.step].k`), 'lang');
+  await tap(at);
+  await new Promise(r => setTimeout(r, 600));
+  assert.equal(await p.eval(`return OBSTEPS[OB.step].k`), 'name');
+  assert.deepEqual(p.errors, []);
+});
+
+test('the first onboarding screen counts every step from the start', async () => {
+  await p.open({});
+  const r = await p.eval(`return {t:$('.ob .flex .muted').textContent,n:OBSTEPS.length}`);
+  assert.equal(r.t, `1/${r.n}`);
+  assert.deepEqual(p.errors, []);
+});
