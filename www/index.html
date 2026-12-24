@@ -235,8 +235,8 @@ function toast(t){const e=$('#toast');e.innerHTML=t;e.classList.add('show');clea
 function xpFly(t){const d=document.createElement('div');d.className='xpfly';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),1400);vib(30)}
 function confetti(n=60){const c=['var(--accent)','var(--danger)','var(--ok)','var(--accent-2)','var(--warn)','var(--accent-2)'];for(let i=0;i<n;i++){const d=document.createElement('div');d.className='confetti';d.style.left=Math.random()*100+'vw';d.style.background=c[i%c.length];d.style.animationDuration=1.5+Math.random()*1.5+'s';d.style.animationDelay=Math.random()*.4+'s';document.body.appendChild(d);setTimeout(()=>d.remove(),3500)}vib([40,40,80])}
 function vib(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
-function openSheet(h){$('#sheet').innerHTML='<div class="grab"></div>'+h;$('#sheet').classList.add('show');$('#sheetbg').classList.add('show')}
-function closeSheet(){$('#sheet').classList.remove('show');$('#sheetbg').classList.remove('show')}
+function openSheet(h){$('#sheet').innerHTML='<div class="grab"></div>'+h;$('#sheet').classList.add('show');$('#sheetbg').classList.add('show');if(OB.active)obHold()}
+function closeSheet(){if(OB.active&&$('#sheet').classList.contains('show'))obHold();$('#sheet').classList.remove('show');$('#sheetbg').classList.remove('show')}
 function countUp(){document.querySelectorAll('[data-count]').forEach(el=>{const to=+el.dataset.count,st=performance.now(),dec=+(el.dataset.dec||0);
  const f=t=>{const p=Math.min(1,(t-st)/900),e=1-Math.pow(1-p,3);el.textContent=(to*e).toFixed(dec).replace(/\B(?=(\d{3})+(?!\d))/g,',');if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)})}
 
@@ -300,13 +300,20 @@ function render(anim){const app=$('#app');let html,full=false;
  if(!S.profile||OB.active){OB.step=Math.max(0,Math.min(OBSTEPS.length,Math.trunc(+OB.step)||0));html=V.onboard();full=true}
  else if(stack.length){const [v,a]=stack.at(-1);html=V[v](...a);full=['player','summary','runlive'].includes(v)}
  else html=V[tab]();
+ const at=!S.profile||OB.active?OB.step:null,was=OB.shown,moved=at!==was;if(moved){OB.shown=at;clearTimeout(OB.pick);OB.pick=0}
  document.body.classList.toggle('full',full);app.innerHTML=html;
  if(anim){app.className='';void app.offsetWidth;app.className='anim-'+anim}
- drawNav();countUp();window.afterRender&&afterRender()}
+ drawNav();countUp();window.afterRender&&afterRender();if(moved){if(was===undefined||at!=null&&was!=null&&at<was)OB.holdTill=-1e9;else obHold()}}
 const backBtn=()=>`<button class="iconbtn" onclick="back()">‹</button>`;
 
 // ================= ONBOARDING =================
-const OB={active:false,step:0,d:{}};
+const OB={active:false,step:0,d:{},shown:undefined,pick:0,tapAt:-1e9,holdTill:-1e9};
+const OB_TAP_GAP=550,OB_MIN_VIEW=250,OB_HOLD_CAP=2000;
+document.addEventListener('click',e=>{if(!e.detail||e.target.closest('.ob>.flex>.iconbtn:first-child'))return;
+ const now=performance.now(),at=Math.min(e.timeStamp,now);if(!OB.pick&&(at>=OB.holdTill||now>=OB.holdTill+OB_HOLD_CAP)){OB.tapAt=at;return}
+ e.preventDefault();e.stopImmediatePropagation()},true);
+function obHold(){OB.holdTill=Math.max(OB.tapAt+OB_TAP_GAP,performance.now()+OB_MIN_VIEW)}
+function obPick(k,v,el){if(OB.pick)return;OB.d[k]=v;el.classList.add('on');OB.pick=setTimeout(()=>{OB.pick=0;OB.step++;render('push')},180)}
 const OBSTEPS=[
  {k:'name',q:'What should we call you?',s:'Only your name and workout data are stored — on this phone, never on a server.',txt:1},
  {k:'goal',q:"What's your main goal?",s:'We will build your plan around it.',o:[['cut','🔥','Lose fat','~0.5 kg per week'],['slowcut','🌿','Lose fat slowly','Easier to stick to'],['maintain','⚖️','Get toned','Recomp & maintain'],['bulk','💪','Build muscle','Lean bulk']]},
@@ -332,7 +339,7 @@ V.onboard=()=>{if(!S.profile)OB.active=true;const st=OB.step;
  const s=OBSTEPS[st],v=OB.d[s.k];
  return`<div class="ob"><div class="flex" style="flex:none">${st?`<button class="iconbtn" style="flex:none" onclick="OB.step--;render('pop')">‹</button>`:'<span style="flex:none;width:40px"></span>'}<div class="obbar" style="margin:0"><i style="width:${(st+1)/OBSTEPS.length*100}%"></i></div><span class="muted" style="flex:none">${st+1}/${OBSTEPS.length}</span></div>${st===0?`<div style="text-align:center;margin:22px 0 4px"><div style="display:inline-block;background:var(--accent-2);border-radius:22px;padding:14px 20px;box-shadow:0 8px 24px var(--shadow-c)"><img src="logo.png" alt="RepWise" style="width:150px;display:block"></div><p class="muted" style="font-style:italic;margin:4px 0 0">“Be Wise in Every Rep”</p></div>`:''}
  <div style="margin-top:26px"><h2>${s.q}</h2>${s.s?`<p class="muted">${s.s}</p>`:''}</div>
- ${s.multi?`<div class="stagger" style="margin-top:10px">${Object.keys(TREES).map(id=>`<div class="opt ${(OB.d.focus||[]).includes(id)?'on':''}" style="padding:12px;margin:8px 0" onclick="togFocus('${id}',this)"><span class="e" style="font-size:26px">${TREES[id].icon}</span><div><b>${TREES[id].name}</b><small>${TREES[id].cat} · ${TREES[id].steps.length} checkpoints</small></div></div>`).join('')}</div><div class="sticky" style="bottom:16px"><button class="btn" onclick="OB.step++;render('push')">${(OB.d.focus||[]).length?`Continue with ${(OB.d.focus||[]).length} quest${(OB.d.focus||[]).length>1?'s':''}`:'Skip for now'}</button></div>`:s.txt?`<input id="obt" style="margin-top:30px;font-size:22px;font-weight:800" maxlength="30" placeholder="Your name" value="${esc(v||'')}"><div style="flex:1"></div><button class="btn" onclick="const n=$('#obt').value.trim();if(!n)return toast('Enter a name');OB.d.name=n;OB.step++;render('push')">Continue</button>${!S.profile?`<button class="btn sec2" style="margin-top:10px" onclick="importSheet()">I have a backup — restore</button>`:''}`:s.o?`<div class="stagger" style="margin-top:14px">${s.o.map(([val,e,t,sub])=>`<div class="opt ${v==val?'on':''}" onclick="OB.d['${s.k}']=${typeof val==='number'?val:`'${val}'`};setTimeout(()=>{if(!OB.active||OB.step!==${st})return;OB.step++;render('push')},180);this.classList.add('on')"><span class="e">${e}</span><div><b>${t}</b>${sub?`<small>${sub}</small>`:''}</div></div>`).join('')}</div>`
+ ${s.multi?`<div class="stagger" style="margin-top:10px">${Object.keys(TREES).map(id=>`<div class="opt ${(OB.d.focus||[]).includes(id)?'on':''}" style="padding:12px;margin:8px 0" onclick="togFocus('${id}',this)"><span class="e" style="font-size:26px">${TREES[id].icon}</span><div><b>${TREES[id].name}</b><small>${TREES[id].cat} · ${TREES[id].steps.length} checkpoints</small></div></div>`).join('')}</div><div class="sticky" style="bottom:16px"><button class="btn" onclick="OB.step++;render('push')">${(OB.d.focus||[]).length?`Continue with ${(OB.d.focus||[]).length} quest${(OB.d.focus||[]).length>1?'s':''}`:'Skip for now'}</button></div>`:s.txt?`<input id="obt" style="margin-top:30px;font-size:22px;font-weight:800" maxlength="30" placeholder="Your name" value="${esc(v||'')}"><div style="flex:1"></div><button class="btn" onclick="const n=$('#obt').value.trim();if(!n)return toast('Enter a name');OB.d.name=n;OB.step++;render('push')">Continue</button>${!S.profile?`<button class="btn sec2" style="margin-top:10px" onclick="importSheet()">I have a backup — restore</button>`:''}`:s.o?`<div class="stagger" style="margin-top:14px">${s.o.map(([val,e,t,sub])=>`<div class="opt ${v==val?'on':''}" onclick="obPick('${s.k}',${typeof val==='number'?val:`'${val}'`},this)"><span class="e">${e}</span><div><b>${t}</b>${sub?`<small>${sub}</small>`:''}</div></div>`).join('')}</div>`
  :`<div class="bignum"><button onclick="nb(-1)">−</button><input id="obn" oninput="updBmi()" type="number" inputmode="decimal" value="${v??s.n[0]}"><button onclick="nb(1)">+</button></div><div class="unit">${s.n[1]}</div>${s.k==='weight'&&OB.d.height?`<div id="bmiw" style="margin-top:22px">${bmiMeter((v??s.n[0])/Math.pow(OB.d.height/100,2))}</div>`:''}<div style="flex:1"></div><button class="btn" onclick="obNum()">Continue</button>`}</div>`};
 function togFocus(id,el){let f=Array.isArray(OB.d.focus)?OB.d.focus:[];f=f.includes(id)?f.filter(x=>x!==id):[...f,id];OB.d.focus=f;el.classList.toggle('on');const b=document.querySelector('.ob .sticky .btn');if(b)b.textContent=f.length?`Continue with ${f.length} quest${f.length>1?'s':''}`:'Skip for now';vib(8)}
 function bmiMeter(b){const lo=15,hi=40,pos=Math.min(100,Math.max(0,(b-lo)/(hi-lo)*100));

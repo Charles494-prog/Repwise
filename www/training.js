@@ -33,8 +33,9 @@ const planWeek=P=>{const days=SPLITS[P.split].days;let q=0;return P.pat.map(v=>v
 {const i=OBSTEPS.findIndex(s=>s.k==='fastProto');if(i>=0)OBSTEPS.splice(i+1,0,{k:'fastStart',q:'When should your eating window open?',s:'Pick what fits your day. Noon means skipping breakfast; an earlier window is a bit better for blood sugar.',
  get o(){const f=FASTS.find(x=>x[0]===OB.d.fastProto),eat=24-(f?f[1]:16);return[6,8,10,12,14,16,18].map(h=>[h,h<11?'☕':'⏱️',hh(h),`Eat ${hh(h)} – ${hh((h+eat)%24)}`])}})}
 const fastOff=()=>!OB.d.fastProto||OB.d.fastProto==='off';
-function togOff(i,el){const o=OB.d.offDays=(OB.d.offDays||[]).includes(i)?OB.d.offDays.filter(x=>x!==i):[...(OB.d.offDays||[]),i];el.classList.toggle('on');vib(8);
- const b=$('#offgo');if(b)b.textContent=o.length?`Continue · ${7-o.length} days free`:'No blocked days';if(o.length>=7){OB.d.offDays=o.slice(0,6);el.classList.remove('on');toast('Keep at least one day free')}}
+function togOff(i,el){let o=OB.d.offDays||[];o=o.includes(i)?o.filter(x=>x!==i):[...o,i];if(o.length>=7){o=o.slice(0,6);toast('Keep at least one day free')}
+ OB.d.offDays=o;const busy=o.includes(i),b=$('#offgo');el.classList.toggle('on',busy);el.querySelector('small').textContent=busy?'Busy':'Free';vib(8);
+ if(b)b.textContent=o.length?`Continue · ${7-o.length} days free`:'No blocked days'}
 // the deficit step preselects the default for the chosen goal, so switching cut → bulk never keeps the old deficit
 const _startOBT=startOB;startOB=function(){OB._defGoal=S.profile?.goal;_startOBT()};
 const _onbT=V.onboard;V.onboard=()=>{

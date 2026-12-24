@@ -4,7 +4,8 @@ Built from graphify-out/GRAPH_REPORT.md and the code in www/. `[x]` only with an
 
 ## Onboarding
 - [ ] Step-by-step setup (name, sex, age, goal, days) with progress bar — www/ui.js, www/training.js, www/clarity.js
-- [x] Setup never crashes or skips a question: double tap moves one step, the step count is right from the first screen — www/index.html, www/ultraob.js — evidence: [.verify/2026-12-22-onboarding-step/](.verify/2026-12-22-onboarding-step/)
+- [x] Setup never crashes or skips a question: a quick second tap, by touch or mouse, on an answer or on Continue never skips a question, starts the plan or closes the "Keep this target" warning; the step count is right from the first screen — www/index.html, www/ultraob.js — evidence: [.verify/2026-12-23-double-tap/](.verify/2026-12-23-double-tap/)
+- [x] Blocked days say "Busy" at once and "Free" again when unblocked — www/training.js — evidence: [.verify/2026-12-23-double-tap/](.verify/2026-12-23-double-tap/)
 - [ ] Height and weight wheels with kg/lbs and cm/ft-in switch — www/wheel.js
 - [ ] Warning when a chosen target is unsafe ("Keep this target" / "Change it") — www/qa.js
 - [ ] "Design by rank?" step, off by default, with live preview — www/rankthemeob.js
