@@ -56,27 +56,28 @@
 
   const calm = () => !!S.ui?.reduceFx || !!window.matchMedia?.('(prefers-reduced-motion:reduce)').matches;
   const move = () => { if (calm() || M?.phase !== 'look') return; const at = Date.now() - M.began, box = $('#sheet .sm-photo'), line = $('#sheet .sm-scan');
-    if (line && box) line.animate([{ transform: 'none' }, { transform: `translateY(${box.clientHeight - 3}px)` }], { duration: 2200, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }).currentTime = at;
+    if (line && box) line.animate([{ transform: 'none' }, { transform: `translateY(${box.clientHeight - 2}px)` }], { duration: 2200, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }).currentTime = at;
     document.querySelectorAll('#sheet .sm-dots i').forEach((d, n) => { d.animate([{ transform: 'none', opacity: .4 }, { transform: 'translateY(-7px)', opacity: 1, offset: .3 }, { transform: 'none', opacity: .4, offset: .6 }, { transform: 'none', opacity: .4 }], { duration: 1200, iterations: Infinity }).currentTime = at + 1200 - n * 160; }); };
   const said = i => i.sure ? i.label : `Maybe ${i.label.toLowerCase()}`;
   const photo = () => {
     const m = M, live = m.items.filter(i => !i.gone && i.box), W = m.w, H = m.h;
-    const spot = i => { const b = i.box, r = Math.min(b.w * W, b.h * H) * .28; return `x="${b.x * W}" y="${b.y * H}" width="${b.w * W}" height="${b.h * H}" rx="${r}"`; };
+    const spot = i => { const b = i.box; return `x="${b.x * W}" y="${b.y * H}" width="${b.w * W}" height="${b.h * H}"`; };
     const focus = live.includes(m.items[m.edit]) ? [m.items[m.edit]] : live;
     return `<div class="sm-photo${m.phase === 'look' ? ' looking' : ''}" style="aspect-ratio:${W}/${H};width:min(100%,calc(44vh * ${W / H}))">
       <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Your meal photo"><defs><mask id="smmask"><rect width="${W}" height="${H}" fill="#fff"/>${focus.map(i => `<rect ${spot(i)} fill="#000"/>`).join('')}</mask></defs>
-      <image href="${m.url}" width="${W}" height="${H}"/>${focus.length ? `<rect width="${W}" height="${H}" class="sm-dim" mask="url(#smmask)"/>` : ''}${focus.map(i => `<rect ${spot(i)} class="sm-spot"/>`).join('')}</svg>
+      <image href="${m.url}" width="${W}" height="${H}"/>${focus.length ? `<rect width="${W}" height="${H}" class="sm-dim" mask="url(#smmask)"/>` : ''}${focus.map(i => `<rect ${spot(i)} class="sm-edge"/><rect ${spot(i)} class="sm-spot"/>`).join('')}</svg>
       ${m.phase === 'look' ? calm() ? '' : '<i class="sm-scan"></i>' : ''}
-      ${m.items.map((i, n) => i.gone || !i.box ? '' : `<button class="sm-tag${m.edit === n ? ' on' : ''}" style="left:${(i.box.x + i.box.w / 2) * 100}%;top:${(i.box.y + i.box.h / 2) * 100}%" ${m.phase === 'card' ? `onclick="snapEdit(${n})" aria-label="${esc(said(i))}, tap to correct"` : 'tabindex="-1"'}><span>${esc(said(i))}</span></button>`).join('')}</div>`;
+      ${m.items.map((i, n) => i.gone || !i.box ? '' : `<button class="sm-tag${m.edit === n ? ' on' : ''}" data-w="${i.box.w}" data-h="${i.box.h}" style="left:${i.box.x * 100}%;top:${i.box.y * 100}%" ${m.phase === 'card' ? `onclick="snapEdit(${n})" aria-label="${esc(said(i))}, tap to correct"` : 'tabindex="-1"'}><span>${esc(said(i))}</span></button>`).join('')}</div>`;
   };
   const place = () => {
     const box = $('#sheet .sm-photo'); if (!box) return; const B = box.getBoundingClientRect(), done = [];
     if (!B.width) return;
-    box.querySelectorAll('.sm-tag').forEach(t => { const w = t.offsetWidth, h = t.offsetHeight - 14; let x = parseFloat(t.style.left) / 100 * box.clientWidth, y = parseFloat(t.style.top) / 100 * box.clientHeight;
-      x = Math.min(box.clientWidth - w / 2 - 4, Math.max(w / 2 + 4, x)); y = Math.min(box.clientHeight - h / 2 - 4, Math.max(h / 2 + 4, y));
-      const hit = (u, v) => done.some(d => Math.abs(d.x - u) < (d.w + w) / 2 + 3 && Math.abs(d.y - v) < h + 3);
-      const spots = [[x, y]]; for (let v = h / 2 + 3; v <= box.clientHeight - h / 2 - 3; v += 6) for (let u = w / 2 + 4; u <= box.clientWidth - w / 2 - 4; u += 10) spots.push([u, v]);
-      const free = spots.filter(q => !hit(q[0], q[1])).sort((a, b) => Math.hypot(a[0] - x, (a[1] - y) * 1.2) - Math.hypot(b[0] - x, (b[1] - y) * 1.2))[0];
+    box.querySelectorAll('.sm-tag').forEach(t => { const w = t.offsetWidth, h = t.offsetHeight - 10, W = box.clientWidth, H = box.clientHeight, L = parseFloat(t.style.left) / 100 * W, T = parseFloat(t.style.top) / 100 * H, R = L + t.dataset.w * W, D = T + t.dataset.h * H;
+      const fit = (u, v) => [Math.min(W - w / 2 - 2, Math.max(w / 2 + 2, u)), Math.min(H - h / 2 - 2, Math.max(h / 2 + 2, v))], up = T < h + 2 ? T + h / 2 : T - h / 2, down = D > H - h - 2 ? D - h / 2 : D + h / 2;
+      let [x, y] = fit(L + w / 2 - 1, up); const corners = [[x, y], fit(R - w / 2 + 1, up), fit(L + w / 2 - 1, down), fit(R - w / 2 + 1, down)];
+      const hit = (u, v) => done.some(d => Math.abs(d.x - u) < (d.w + w) / 2 + 3 && Math.abs(d.y - v) < h + 5);
+      const spots = []; for (let v = h / 2 + 3; v <= box.clientHeight - h / 2 - 3; v += 6) for (let u = w / 2 + 4; u <= box.clientWidth - w / 2 - 4; u += 10) spots.push([u, v]);
+      const free = corners.find(q => !hit(q[0], q[1])) || spots.filter(q => !hit(q[0], q[1])).sort((a, b) => Math.hypot(a[0] - x, (a[1] - y) * 1.2) - Math.hypot(b[0] - x, (b[1] - y) * 1.2))[0];
       if (!free) { t.hidden = true; return; } [x, y] = free;
       t.style.left = x + 'px'; t.style.top = y + 'px'; done.push({ x, y, w }); });
   };
@@ -181,11 +182,11 @@
 
   document.head.insertAdjacentHTML('beforeend', `<style>
   .sm-photo{position:relative;margin:var(--s1) auto;border-radius:18px;overflow:hidden;background:var(--fill)}.sm-photo svg{display:block;width:100%;height:100%}
-  .sm-dim{fill:#000;opacity:.5}.sm-spot{fill:none;stroke:#fff;stroke-width:3;vector-effect:non-scaling-stroke}
-  .sm-tag[hidden]{display:none}.sm-tag{position:absolute;transform:translate(-50%,-50%);padding:7px 0;border:0;background:none;max-width:70%;cursor:pointer}
-  .sm-tag span{display:block;padding:6px 11px;border-radius:999px;background:#fff;color:#15151f;font-size:13px;line-height:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .sm-tag.on span{background:#15151f;color:#fff}.sm-tag:focus-visible span{outline:3px solid var(--accent);outline-offset:2px}
-  .sm-scan{position:absolute;left:0;right:0;top:0;height:3px;background:#fff;opacity:.85}
+  .sm-dim{fill:#000;opacity:.38}.sm-edge,.sm-spot{fill:none;vector-effect:non-scaling-stroke}.sm-edge{stroke:#000;stroke-opacity:.55;stroke-width:3.5}.sm-spot{stroke:#ffd60a;stroke-width:1.5}
+  .sm-tag[hidden]{display:none}.sm-tag{position:absolute;transform:translate(-50%,-50%);padding:5px 0;border:0;background:none;max-width:70%;cursor:pointer}
+  .sm-tag span{display:block;padding:3px 7px;border-radius:2px;background:#ffd60a;color:#15151f;font-size:12px;line-height:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sm-tag.on span{background:#15151f;color:#ffd60a}.sm-tag:focus-visible span{outline:3px solid var(--accent);outline-offset:2px}
+  .sm-scan{position:absolute;left:0;right:0;top:0;height:2px;background:#ffd60a;opacity:.9}
   .sm-body{display:grid;gap:var(--s1)}#snap .affield .in input{border-radius:0}#smtitle,.sm-row b,.sm-status b{overflow-wrap:anywhere;min-width:0}.sm-body{grid-template-columns:minmax(0,1fr)}.sm-body>.afgrid,.sm-body>.affield{margin-top:0}#smact{display:grid;gap:var(--s1);margin-top:var(--s1)}.sm-hint{margin:0}#smnew:empty{display:none}
   .sm-status{display:flex;align-items:center;gap:14px;padding:var(--s1) 0;min-height:64px}.sm-status>div{flex:1;min-width:0}.sm-status b{font-size:17px}#smsec{color:var(--ink-2);font-size:14px;font-weight:600;flex:none}
   .sm-dots{display:inline-flex;gap:4px;margin-left:7px}.sm-dots i{width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:.5}

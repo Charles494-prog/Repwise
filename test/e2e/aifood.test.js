@@ -305,3 +305,16 @@ test('Google stopping for safety or overloading mid-answer is explained correctl
   const r = await p.eval(`${live([[safe], over])}await aiMealFromBlob(${BLOB});const a=${sheet};await aiMealFromBlob(${BLOB});return{a,b:${sheet}}`);
   assert.match(r.a, /would not read this photo/); assert.match(r.b, /AI is busy/);
 });
+
+test('food boxes are thin yellow rectangles with square corners, and each label sits on its box', async () => {
+  await p.open({ state: baseState({ apiKey: KEY }), clock }); await ready();
+  const r = await p.eval(`${live([whole(PLATE)])}await aiMealFromBlob(${BLOB});const e=document.querySelector('.sm-spot'),c=getComputedStyle(e),b=e.getBoundingClientRect(),t=document.querySelector('.sm-tag span').getBoundingClientRect();return{rx:e.getAttribute('rx'),stroke:c.stroke,width:c.strokeWidth,left:Math.abs(t.left-b.left)<4,on:Math.min(Math.abs(t.bottom-b.top),Math.abs(t.top-b.top))<4}`);
+  assert.deepEqual(r, { rx: null, stroke: 'rgb(255, 214, 10)', width: '1.5px', left: true, on: true });
+});
+
+test('when two labels would collide, the second moves to another corner of its own box', async () => {
+  await p.open({ state: baseState({ apiKey: KEY }), clock }); await ready();
+  const items = [{ label: 'Chicken leg', sure: true, box: [260, 200, 700, 680], grams: 1 }, { label: 'Kangkong', sure: true, box: [200, 380, 440, 780], grams: 1 }];
+  const r = await p.eval(`${live([whole({ ...PLATE, items })])}await aiMealFromBlob(${BLOB});const b=document.querySelectorAll('.sm-spot')[1].getBoundingClientRect(),t=document.querySelectorAll('.sm-tag span')[1].getBoundingClientRect();return{side:Math.min(Math.abs(t.left-b.left),Math.abs(t.right-b.right))<4,edge:Math.min(Math.abs(t.bottom-b.top),Math.abs(t.top-b.top),Math.abs(t.top-b.bottom),Math.abs(t.bottom-b.bottom))<4}`);
+  assert.deepEqual(r, { side: true, edge: true });
+});
