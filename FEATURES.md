@@ -24,6 +24,7 @@ Built from graphify-out/GRAPH_REPORT.md and the code in www/. `[x]` only with an
 - [ ] Log food, search ingredients, favorites — www/addfood.js, www/foods.js
 - [ ] My ingredients, My dishes, My meals (create, edit, delete) — www/addfood.js, www/mealsui.js
 - [ ] Swipe-to-delete meal rows — www/mealsui.js
+- [x] Snap a meal shows your photo at once, points out each food on it while the AI works, lets you correct a food or the dish name and looks up the numbers again; clear messages for no or dropped connection, slow or busy AI, and dark, blurry or non-food photos — www/snapmeal.js, www/aifood.js, test/e2e/aifood.test.js; evidence: [.verify/2026-12-25-snap-photo/](.verify/2026-12-25-snap-photo/)
 - [x] Photo and barcode logging with your own AI key: free Google Gemini key or a paid Anthropic key, with the steps to get one — www/aifood.js. Graded 2026-12-15 with made-up replies, not with a real key; evidence: [.verify/2026-12-15-cardio/final/](.verify/2026-12-15-cardio/final/)
 - [ ] Calorie target, deficit picker with risk warning — www/features.js
 - [ ] Calorie tracker (daily balance and running total) — www/track.js

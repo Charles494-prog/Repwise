@@ -1,6 +1,4 @@
 // RepWise AI food logging (needs the user's own Anthropic API key; nothing here works or is clickable without it):
-//  - "Snap a meal": a photo of a plate → Claude estimates name, calories, macros, added sugar and sodium → an editable
-//    card → logged through the normal flow (Ultra-Health hard limits and the fasting check still apply)
 //  - "Scan barcode / label": a photo of a barcode or nutrition label → 1) a product you scanned before (offline, free)
 //    2) the phone's own barcode reader where available 3) Open Food Facts (free) 4) Claude reads the barcode / label.
 //    The result opens the custom-ingredient form pre-filled for review and is saved with its barcode, so the next scan
@@ -48,58 +46,89 @@
     document.body.appendChild(inp); inp.click(); };
 
   // ---------- helpers ----------
-  const toB64 = blob => new Promise((res, rej) => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'), s = Math.min(1, 1280 / Math.max(img.width, img.height));
-    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); res(c.toDataURL('image/jpeg', .85).split(',')[1]); };
-    img.onerror = () => rej(new Error('That image could not be read')); img.src = URL.createObjectURL(blob); });
-  const readJson = t => { const m = String(t).match(/\{[\s\S]*\}/); if (!m) throw new Error('The AI reply could not be read. Try again'); try { return JSON.parse(m[0]); } catch (e) { throw new Error('The AI reply could not be read. Try again'); } };
-  const send = async (url, opt) => { try { return await fetch(url, opt); } catch (e) { throw new Error('No connection. Check your internet and try again'); } };
-  const badKey = used => { if (S.apiKey === used) { S.apiKey = null; save(); } throw new Error('Your API key was not accepted — add it again in Settings'); };
-  async function askGoogle(b64, prompt) {
-    const key = S.apiKey; let last = 0;
-    for (const model of GOOGLE) {
-      const res = await send(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: b64 } }, { text: prompt }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192 } }) });
-      const j = await res.json().catch(() => ({}));
-      if (res.ok) { const t = (j.candidates?.[0]?.content?.parts || []).filter(x => !x.thought).map(x => x.text || '').join(''); return readJson(t); }
-      const reason = (j.error?.details || []).map(d => d.reason).join();
-      if (res.status === 401 || /API_KEY_INVALID/.test(reason) || /api key not valid/i.test(j.error?.message || '')) badKey(key);
-      last = res.status;
-      if (![404, 429, 500, 503].includes(last)) throw new Error(j.error?.message || `AI request failed (${last})`);
-    }
-    throw new Error(last === 429 ? 'You reached Google’s free limit for now. Try again later, or add the food yourself' : 'Google’s AI is busy right now. Try again in a minute');
+  const oops = (kind, msg) => Object.assign(new Error(msg), { kind });
+  const toB64 = (blob, max = 1280, q = .85) => shrink(blob, max).then(c => c.toDataURL('image/jpeg', q).split(',')[1]);
+  const shrink = (blob, max) => new Promise((res, rej) => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'), s = Math.min(1, max / Math.max(img.width, img.height));
+    c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s)); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); res(c); };
+    img.onerror = () => { URL.revokeObjectURL(img.src); rej(oops('photo', 'That image could not be read')); }; img.src = URL.createObjectURL(blob); });
+  const unreadable = () => oops('reply', 'The AI reply could not be read. Try again');
+  const readJson = t => { const m = String(t).match(/\{[\s\S]*\}/); if (!m) throw unreadable(); try { return JSON.parse(m[0]); } catch (e) { throw unreadable(); } };
+  const badKey = used => { if (S.apiKey === used) { S.apiKey = null; save(); } throw oops('key', 'Your API key was not accepted — add it again in Settings'); };
+  const QUIET_MS = () => window.__aiQuietMs || 30000;
+  const dropped = () => oops('drop', 'The connection dropped before the AI finished. Check your internet and try again');
+  async function stream(url, headers, body, { onText, onOpen, signal } = {}) {
+    const ctl = new AbortController(); let why = null, timer = null, began = false;
+    const stop = reason => { why = why || reason; ctl.abort(); };
+    const beat = () => { clearTimeout(timer); timer = setTimeout(() => stop('slow'), QUIET_MS()); };
+    const cancel = () => stop('cancel'), lost = () => stop('offline');
+    signal?.addEventListener('abort', cancel); window.addEventListener('offline', lost);
+    const halted = new Promise((_, rej) => ctl.signal.addEventListener('abort', () => rej(new Error('stopped')), { once: true })); halted.catch(() => {});
+    try {
+      if (signal?.aborted) stop('cancel');
+      beat();
+      const res = await Promise.race([fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body), signal: ctl.signal }), halted]);
+      began = true;
+      if (!res.ok) return { res, error: await Promise.race([res.json().catch(() => ({})), halted]) };
+      onOpen?.(); beat();
+      const reader = res.body.getReader(), dec = new TextDecoder(); let raw = '', rest = '', text = '', done = false, sse = false;
+      const take = j => { for (const x of Array.isArray(j) ? j : [j]) {
+        if (x.type === 'error') throw oops('busy', 'The AI is busy right now. Try again in a minute');
+        if (x.promptFeedback?.blockReason || x.delta?.stop_reason === 'refusal' || x.stop_reason === 'refusal') throw oops('refused', 'The AI would not read that photo. Try another one');
+        if (x.error) throw x.error.code === 429 ? oops('limit', 'You reached Google’s free limit for now. Try again later, or add the food yourself') : oops('busy', 'The AI is busy right now. Try again in a minute');
+        const c = x.candidates?.[0];
+        if (['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'IMAGE_SAFETY', 'IMAGE_PROHIBITED_CONTENT', 'RECITATION'].includes(c?.finishReason)) throw oops('refused', 'The AI would not read that photo. Try another one');
+        text += (c?.content?.parts || []).filter(y => !y.thought).map(y => y.text || '').join('') + (x.delta?.text || '') + (Array.isArray(x.content) ? x.content.map(y => y.text || '').join('') : '');
+        if (c?.finishReason || x.delta?.stop_reason || x.type === 'message_stop') done = true; } };
+      const line = l => { if (!l.startsWith('data:')) return; sse = true; const d = l.slice(5).trim(); if (!d || d === '[DONE]') return; let j; try { j = JSON.parse(d); } catch (e) { return; } take(j); };
+      for (;;) {
+        const { value, done: end } = await Promise.race([reader.read(), halted]); if (end) break; beat();
+        const s = dec.decode(value, { stream: true }); raw += s; rest += s;
+        const lines = rest.split(/\r?\n/); rest = lines.pop(); const before = text; lines.forEach(line); if (text !== before) onText?.(text);
+      }
+      if (rest) line(rest);
+      if (!sse) { let j; try { j = JSON.parse(raw); } catch (e) { throw dropped(); } take(j); done = true; }
+      try { return { res, data: readJson(text) }; } catch (e) { throw done ? e : dropped(); }
+    } catch (e) {
+      if (e.kind) throw e;
+      if (why === 'cancel') throw oops('cancel', 'Cancelled');
+      if (why === 'slow') throw oops('slow', 'The AI took too long to answer. Your internet may be slow, or the AI is busy');
+      throw began ? dropped() : oops('offline', 'No connection. Check your internet and try again');
+    } finally { clearTimeout(timer); signal?.removeEventListener('abort', cancel); window.removeEventListener('offline', lost); }
   }
-  const askAI = (b64, prompt) => isClaude(S.apiKey) ? askClaude(b64, prompt) : askGoogle(b64, prompt);
-  async function askClaude(b64, prompt) {
+  async function askGoogle(b64, prompt, opt) {
+    const key = S.apiKey; let last = 0, slow = null;
+    for (const model of GOOGLE) for (const thinking of [true, false]) {
+      let r; try { r = await stream(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, { 'x-goog-api-key': key },
+        { contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: b64 } }, { text: prompt }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192, ...(thinking ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {}) } }, opt); }
+      catch (e) { if (!['slow', 'busy'].includes(e.kind)) throw e; slow = e; opt?.onRetry?.(); break; }
+      if (r.data) return r.data;
+      const j = r.error, reason = (j.error?.details || []).map(d => d.reason).join(), msg = j.error?.message || '';
+      if (r.res.status === 401 || /API_KEY_INVALID/.test(reason) || /api key not valid/i.test(msg)) badKey(key);
+      last = r.res.status; slow = null;
+      if (last === 400 && thinking && /thinking/i.test(msg)) continue;
+      if (![404, 429, 500, 503].includes(last)) throw oops('failed', msg || `AI request failed (${last})`);
+      break;
+    }
+    if (slow) throw slow;
+    throw last === 429 ? oops('limit', 'You reached Google’s free limit for now. Try again later, or add the food yourself') : oops('busy', 'Google’s AI is busy right now. Try again in a minute');
+  }
+  const askAI = (b64, prompt, opt) => isClaude(S.apiKey) ? askClaude(b64, prompt, opt) : askGoogle(b64, prompt, opt);
+  async function askClaude(b64, prompt, opt) {
     const key = S.apiKey;
-    const res = await send('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: MODEL, max_tokens: 800, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } }, { type: 'text', text: prompt }] }] }) });
-    const j = await res.json().catch(() => ({}));
-    if (!res.ok) { if (res.status === 401) badKey(key); throw new Error(j.error?.message || ('AI request failed (' + res.status + ')')); }
-    return readJson((j.content || []).map(c => c.text || '').join(''));
+    const r = await stream('https://api.anthropic.com/v1/messages', { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      { model: MODEL, max_tokens: 8192, stream: true, output_config: { effort: 'low' }, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } }, { type: 'text', text: prompt }] }] }, opt);
+    if (r.data) return r.data;
+    const st = r.res.status; if (st === 401) badKey(key);
+    if (st === 429 || st === 529) throw oops('busy', 'The AI is busy right now. Try again in a minute');
+    throw oops('failed', r.error.error?.message || `AI request failed (${st})`);
   }
   const busy = msg => { $('#sheet').classList.remove('af'); openSheet(`<div class="ai-busy"><div class="loader"></div><b>${msg}</b><small>Using your ${who()} key</small></div>`); };
   let JOB = 0;
   const open = id => id === JOB && !!document.querySelector('#sheet.show .ai-busy');
   const fail = e => { closeSheet(); toast('AI: ' + esc(e.message || String(e))); setTimeout(() => foodSheet(), 350); };
 
-  // ---------- snap a meal ----------
-  const MEAL_PROMPT = 'You are a nutrition assistant. Identify the food in this photo (Filipino dishes are common) and estimate the portion shown. Reply ONLY with JSON: {"recognized":true|false,"name":"short description","portion":"e.g. 1 plate, about 350 g","kcal":number,"protein":number,"carbs":number,"fat":number,"satFat":number,"fiber":number,"addedSugar":number,"sodiumMg":number}. Grams for macros, milligrams for sodium. If it is not food or unclear, set recognized false.';
-  let AIM = null;
   const amount = v => { const n = typeof v === 'number' || typeof v === 'string' ? num(v) : null; return n != null && Number.isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : null; };
-  window.aiMealFromBlob = async blob => { const id = ++JOB; busy('Looking at your meal…');
-    try { const d = await askAI(await toB64(blob), MEAL_PROMPT); if (!open(id)) return; const name = typeof d.name === 'string' ? d.name.trim().slice(0, 80) : ''; if (!d.recognized || !name || amount(d.kcal) == null) throw new Error("Couldn't recognise food in that photo — try again or search instead");
-      AIM = { name, portion: typeof d.portion === 'string' ? d.portion.slice(0, 80) : '' }; for (const k of ['kcal', 'protein', 'carbs', 'fat', 'satFat', 'fiber', 'addedSugar', 'sodiumMg']) AIM[k] = amount(d[k]); aiMealCard(); }
-    catch (e) { if (open(id)) fail(e); } };
-  window.aiMealCard = () => { const d = AIM, f = (k, l, u) => `<label class="affield"><span>${l}</span><span class="in"><input type="number" inputmode="decimal" data-ai="${k}" value="${esc(String(d[k] ?? ''))}">${u ? `<em>${u}</em>` : ''}</span></label>`;
-    openSheet(`<div id="aimealcard"><h3 class="t-title">Looks like ${esc(d.name)}</h3><p class="t-caption" style="margin:4px 0 var(--s2)">${esc(d.portion || '')} · AI estimate — check the numbers and adjust before logging.</p>
-    <label class="affield full"><span>Name</span><span class="in"><input data-ai="name" value="${esc(d.name)}"></span></label>
-    <div class="afgrid">${f('kcal', 'Calories', 'kcal')}${f('protein', 'Protein', 'g')}${f('carbs', 'Carbs', 'g')}${f('fat', 'Fat', 'g')}${f('satFat', 'Saturated fat', 'g')}${f('fiber', 'Fibre', 'g')}${f('addedSugar', 'Added sugar', 'g')}${f('sodiumMg', 'Sodium', 'mg')}</div>
-    <button class="btn" style="margin-top:var(--s2)" onclick="aiMealLog()">Log it</button><button class="btn sec2" style="margin-top:var(--s1)" onclick="closeSheet();foodSheet()">Cancel</button></div>`); };
-  window.aiMealLog = () => { const v = {}; document.querySelectorAll('#aimealcard [data-ai]').forEach(i => { v[i.dataset.ai] = i.dataset.ai === 'name' ? i.value.trim() : num(i.value); });
-    if (!v.name || !(v.kcal >= 0) || v.kcal == null) return toast('Enter a name and the calories');
-    const item = { name: v.name, totals: { kcal: v.kcal, p: v.protein || 0, c: v.carbs || 0, f: v.fat || 0, fib: v.fiber || 0 }, mult: 1,
-      meta: { kind: 'ai', ...(v.satFat != null ? { sat: v.satFat } : {}), ...(v.sodiumMg != null ? { na: v.sodiumMg } : {}), ...(v.addedSugar != null ? { addedSugar: v.addedSugar } : {}) } };
-    closeSheet(); window.__afLog([item]); };
+  window.RWAI = { ask: askAI, shrink, oops, amount, num, who, isClaude: () => isClaude(S.apiKey) };
 
   // ---------- scan a barcode / nutrition label ----------
   const SCAN_PROMPT = 'Read this photo of a packaged food. Reply ONLY with JSON: {"barcode":"digits or null","name":"product name or null","brand":"brand or null","label":null or {"per":"serving"|"100g","servingG":number|null,"kcal":number,"protein":number|null,"carbs":number|null,"fat":number|null,"satFat":number|null,"fiber":number|null,"sugar":number|null,"sodiumMg":number|null}}. Fill "label" only from a nutrition facts panel you can actually read in the photo; never guess label numbers.';
